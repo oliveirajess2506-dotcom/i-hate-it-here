@@ -1908,3 +1908,158 @@ p {
   padding: 0 10px;
 }
 
+/* ============================================================================
+   Modo 6 — Sorteio por Série Específica
+   ============================================================================ */
+
+.series-draw-config {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 2px;
+}
+
+.series-draw-search-clear {
+  position: absolute;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.series-draw-search-clear:hover {
+  background: var(--badge-bg);
+  color: var(--badge-text);
+}
+
+.series-draw-empty-search {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px dashed var(--border-strong);
+  border-radius: 14px;
+}
+
+.series-draw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 236px;
+  overflow-y: auto;
+  padding: 4px 2px 4px 0;
+  scrollbar-width: thin;
+}
+
+.series-draw-option {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-subtle);
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.series-draw-option:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+}
+
+.series-draw-option.selected {
+  border-color: var(--primary);
+  background: #FAF6FF;
+  box-shadow: 0 3px 10px rgba(139, 104, 199, 0.14);
+}
+
+.series-draw-option-name {
+  font-family: var(--font-display);
+  font-size: 0.89rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.series-draw-option-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.series-draw-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-card);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.series-draw-check.checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.series-draw-selected-box {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 17px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.series-draw-selected-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.series-draw-selected-eyebrow {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.series-draw-selected-title {
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.series-draw-selected-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+

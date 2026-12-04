@@ -10,7 +10,13 @@ export type MoodTag =
   | 'Drama & Mistério'
   | 'Nostalgia';
 
-export type DrawMode = 'random' | 'mood' | 'genre_or_theme' | 'supreme' | 'marathon';
+export type DrawMode =
+  | 'random'
+  | 'mood'
+  | 'genre_or_theme'
+  | 'supreme'
+  | 'marathon'
+  | 'by_series';
 
 export type MarathonPredefinedThemeId =
   | 'natal'

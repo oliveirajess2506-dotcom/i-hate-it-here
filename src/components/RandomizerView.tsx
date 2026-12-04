@@ -18,6 +18,11 @@ import {
 import { FESTIVE_THEMES, MOOD_OPTIONS } from '../constants/catalog';
 import { MarathonModePanel } from './MarathonModePanel';
 import { MarathonScheduleView } from './MarathonScheduleView';
+import { SeriesDrawPanel } from './SeriesDrawPanel';
+import {
+  SeriesDrawResultCard,
+  type SeriesDrawResult,
+} from './SeriesDrawResultCard';
 import {
   clearWatchedEpisodesInStorage,
   loadMarathonSession,
@@ -30,6 +35,7 @@ import {
   buildMarathonSession,
   findMarathonCandidates,
   findReplacementForMarathonSlot,
+  getEpisodeRuntimeMinutes,
 } from '../utils/marathonEngine';
 import type {
   DrawHistoryItem,
@@ -129,6 +135,14 @@ export function RandomizerView({
   const [marathonError, setMarathonError] = useState('');
   const [marathonSwapNotice, setMarathonSwapNotice] = useState('');
 
+  // Estado do Modo 6 — Sorteio por Série Específica (isolado por perfil)
+  const [seriesDrawSelectedId, setSeriesDrawSelectedId] = useState('');
+  const [seriesDrawSeason, setSeriesDrawSeason] = useState<'all' | number>('all');
+  const [seriesDrawExcludeWatched, setSeriesDrawExcludeWatched] = useState(false);
+  const [seriesDrawOnlyFavorites, setSeriesDrawOnlyFavorites] = useState(false);
+  const [seriesDrawResult, setSeriesDrawResult] = useState<SeriesDrawResult | null>(null);
+  const [seriesDrawNotice, setSeriesDrawNotice] = useState('');
+
   const [result, setResult] = useState<DisplayedResult | null>(() => {
     if (history.length === 0) return null;
     const latest = history[0];
@@ -154,7 +168,7 @@ export function RandomizerView({
   const [noteDraft, setNoteDraft] = useState('');
   const [emptyNotice, setEmptyNotice] = useState('');
 
-  // Todas as séries ativas do catálogo (usadas pelo Modo 5 independente do filtro ~20/~45 min)
+  // Todas as séries ativas do catálogo (usadas pelos Modos 5 e 6 independente do filtro ~20/~45 min)
   const allActiveSeries = useMemo(() => {
     return seriesList
       .filter((s) => s.is_active && s.episodes.length > 0)
@@ -191,6 +205,39 @@ export function RandomizerView({
     marathonExcludeWatched,
     watchedKeys,
     marathonExcludedSeriesIds,
+  ]);
+
+  // Série ativa selecionada e episódios elegíveis do Modo 6 (sem exigir continuidade)
+  const selectedSeriesForDraw = useMemo(() => {
+    if (!seriesDrawSelectedId) return null;
+    return allActiveSeries.find((s) => s.id === seriesDrawSelectedId) || null;
+  }, [allActiveSeries, seriesDrawSelectedId]);
+
+  const seriesDrawEligibleEpisodes = useMemo(() => {
+    if (!selectedSeriesForDraw) return [];
+    return selectedSeriesForDraw.episodes.filter((ep) => {
+      if (seriesDrawSeason !== 'all' && ep.season_number !== seriesDrawSeason) {
+        return false;
+      }
+      if (seriesDrawOnlyFavorites && !ep.is_supreme_comfort) {
+        return false;
+      }
+      if (seriesDrawExcludeWatched) {
+        const key = makeEpisodeWatchKey(
+          selectedSeriesForDraw.id,
+          ep.season_number,
+          ep.episode_number
+        );
+        if (watchedKeys.has(key)) return false;
+      }
+      return true;
+    });
+  }, [
+    selectedSeriesForDraw,
+    seriesDrawSeason,
+    seriesDrawOnlyFavorites,
+    seriesDrawExcludeWatched,
+    watchedKeys,
   ]);
 
   // Lista dinâmica de gêneros disponíveis nas séries ativas
@@ -347,7 +394,7 @@ export function RandomizerView({
     });
     setSynopsisOpen(false);
     setEditingNote(false);
-    if (mode === 'marathon') {
+    if (mode === 'marathon' || mode === 'by_series') {
       setMode('random');
     }
   }
@@ -518,10 +565,106 @@ export function RandomizerView({
     });
   }
 
+  // ============================================================================
+  // Ações do Modo 6 — Sorteio por Série Específica
+  // ============================================================================
+
+  function handleSelectSeriesForDraw(seriesId: string) {
+    setSeriesDrawSelectedId(seriesId);
+    setSeriesDrawSeason('all');
+    setSeriesDrawNotice('');
+    // Se trocar de série e a nova série não tiver favoritos, desliga o filtro de favoritos automaticamente
+    const target = allActiveSeries.find((s) => s.id === seriesId);
+    if (target && !target.episodes.some((ep) => ep.is_supreme_comfort)) {
+      setSeriesDrawOnlyFavorites(false);
+    }
+  }
+
+  async function handleDrawFromSeries() {
+    setSeriesDrawNotice('');
+
+    if (!selectedSeriesForDraw) {
+      setSeriesDrawNotice('Escolha primeiro uma série ativa do seu catálogo para sortear.');
+      return;
+    }
+
+    if (seriesDrawEligibleEpisodes.length === 0) {
+      if (seriesDrawOnlyFavorites && seriesDrawSeason !== 'all') {
+        setSeriesDrawNotice(
+          `Nenhum episódio favorito ★ encontrado na Temporada ${seriesDrawSeason} de "${selectedSeriesForDraw.name}" com os filtros ativos.`
+        );
+      } else if (seriesDrawOnlyFavorites) {
+        setSeriesDrawNotice(
+          `Nenhum episódio marcado como favorito ★ disponível em "${selectedSeriesForDraw.name}" com os filtros atuais.`
+        );
+      } else if (seriesDrawExcludeWatched) {
+        setSeriesDrawNotice(
+          'Todos os episódios disponíveis nesse filtro já estão marcados como assistidos. Desative "Excluir já assistidos" ou escolha outra temporada.'
+        );
+      } else {
+        setSeriesDrawNotice('Nenhum episódio disponível para os filtros selecionados.');
+      }
+      return;
+    }
+
+    const isSameAsPrevious = (ep: Episode) =>
+      seriesDrawResult &&
+      seriesDrawResult.seriesId === selectedSeriesForDraw.id &&
+      seriesDrawResult.seasonNumber === ep.season_number &&
+      seriesDrawResult.episodeNumber === ep.episode_number;
+
+    // Evita repetir imediatamente o episódio anterior sempre que houver outras opções
+    const pool =
+      seriesDrawEligibleEpisodes.length > 1
+        ? seriesDrawEligibleEpisodes.filter((ep) => !isSameAsPrevious(ep))
+        : seriesDrawEligibleEpisodes;
+
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const runtimeMinutes = getEpisodeRuntimeMinutes(selectedSeriesForDraw, picked);
+
+    const filterParts: string[] = ['Sorteio por Série'];
+    if (seriesDrawSeason !== 'all') filterParts.push(`Temp. ${seriesDrawSeason}`);
+    if (seriesDrawOnlyFavorites) filterParts.push('★ Favoritos');
+    const filterSummary = filterParts.join(' · ');
+
+    const nextResult: SeriesDrawResult = {
+      seriesId: selectedSeriesForDraw.id,
+      seriesName: selectedSeriesForDraw.name,
+      seasonNumber: picked.season_number,
+      episodeNumber: picked.episode_number,
+      episodeTitle: picked.title,
+      synopsis: picked.synopsis || 'Sinopse não cadastrada para este episódio.',
+      personalNote: picked.personal_note || '',
+      streamingProviders: [...selectedSeriesForDraw.streaming_providers],
+      festiveTags: [...picked.festive_tags],
+      runtimeMinutes,
+      isSupremeComfort: picked.is_supreme_comfort,
+      filterSummary,
+      drawKey: Date.now(),
+    };
+
+    setSeriesDrawResult(nextResult);
+
+    await onRecordDraw({
+      series_id: nextResult.seriesId,
+      series_name: nextResult.seriesName,
+      season_number: nextResult.seasonNumber,
+      episode_number: nextResult.episodeNumber,
+      episode_title: nextResult.episodeTitle,
+      synopsis: nextResult.synopsis,
+      personal_note: nextResult.personalNote,
+      streaming_providers: nextResult.streamingProviders,
+      festive_tags: nextResult.festiveTags,
+      duration_category: selectedSeriesForDraw.duration_category,
+      is_supreme_comfort: nextResult.isSupremeComfort,
+      mode_used: filterSummary,
+    });
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Filtro rápido de duração no topo do sorteador (Modos 1 a 4) */}
-      {mode !== 'marathon' && (
+      {mode !== 'marathon' && mode !== 'by_series' && (
         <div className="duration-bar" role="group" aria-label="Filtro rápido de duração">
           <button
             id="dur-all"
@@ -550,7 +693,7 @@ export function RandomizerView({
         </div>
       )}
 
-      {/* 5 Modos de Sorteio */}
+      {/* 6 Modos de Sorteio */}
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <h2 style={{ fontSize: '1.02rem' }}>Escolha o modo de sorteio</h2>
@@ -559,6 +702,16 @@ export function RandomizerView({
               {marathonCandidatePool.bySeries.size}{' '}
               {marathonCandidatePool.bySeries.size === 1 ? 'série' : 'séries'} ·{' '}
               {marathonCandidatePool.candidates.length} eps
+            </span>
+          ) : mode === 'by_series' ? (
+            <span className="badge badge-soft">
+              {selectedSeriesForDraw
+                ? `${seriesDrawEligibleEpisodes.length} ${
+                    seriesDrawEligibleEpisodes.length === 1 ? 'ep' : 'eps'
+                  }`
+                : `${allActiveSeries.length} ${
+                    allActiveSeries.length === 1 ? 'série ativa' : 'séries ativas'
+                  }`}
             </span>
           ) : (
             <span className="badge badge-soft">
@@ -637,7 +790,7 @@ export function RandomizerView({
           <button
             id="mode-marathon"
             type="button"
-            className={`mode-card mode-card-full ${mode === 'marathon' ? 'active' : ''}`}
+            className={`mode-card ${mode === 'marathon' ? 'active' : ''}`}
             onClick={() => {
               setMode('marathon');
               setMarathonError('');
@@ -652,6 +805,27 @@ export function RandomizerView({
             <div className="mode-title">Modo Maratona</div>
             <div className="mode-desc">
               Monte uma sequência de episódios de diferentes séries que tenham uma temática em comum.
+            </div>
+          </button>
+
+          <button
+            id="mode-by-series"
+            type="button"
+            className={`mode-card ${mode === 'by_series' ? 'active' : ''}`}
+            onClick={() => {
+              setMode('by_series');
+              setSeriesDrawNotice('');
+            }}
+          >
+            <div className="mode-card-top">
+              <span className="mode-icon">
+                <Tv size={16} />
+              </span>
+              <span className="mode-number">Modo 6</span>
+            </div>
+            <div className="mode-title">Sorteio por Série</div>
+            <div className="mode-desc">
+              Escolha uma série específica e sorteie um episódio aleatório dela.
             </div>
           </button>
         </div>
@@ -764,6 +938,38 @@ export function RandomizerView({
             errorNotice={marathonError}
             onGenerateMarathon={handleGenerateMarathon}
           />
+        ) : mode === 'by_series' ? (
+          <SeriesDrawPanel
+            activeSeries={allActiveSeries}
+            selectedSeriesId={seriesDrawSelectedId}
+            onSelectSeries={handleSelectSeriesForDraw}
+            selectedSeason={seriesDrawSeason}
+            onSelectSeason={(s) => {
+              setSeriesDrawSeason(s);
+              setSeriesDrawNotice('');
+            }}
+            excludeWatched={seriesDrawExcludeWatched}
+            onToggleExcludeWatched={() => {
+              setSeriesDrawExcludeWatched((v) => !v);
+              setSeriesDrawNotice('');
+            }}
+            onlyFavorites={seriesDrawOnlyFavorites}
+            onToggleOnlyFavorites={() => {
+              setSeriesDrawOnlyFavorites((v) => !v);
+              setSeriesDrawNotice('');
+            }}
+            onResetEpisodeFilters={() => {
+              setSeriesDrawExcludeWatched(false);
+              setSeriesDrawOnlyFavorites(false);
+              setSeriesDrawNotice('');
+            }}
+            watchedKeys={watchedKeys}
+            eligibleEpisodes={seriesDrawEligibleEpisodes}
+            notice={seriesDrawNotice}
+            onDraw={() => {
+              void handleDrawFromSeries();
+            }}
+          />
         ) : (
           <>
             {emptyNotice && <div className="alert alert-warn">{emptyNotice}</div>}
@@ -800,8 +1006,27 @@ export function RandomizerView({
         />
       )}
 
+      {/* Card do Resultado do Modo 6 — Sorteio por Série */}
+      {mode === 'by_series' && seriesDrawResult && (
+        <SeriesDrawResultCard
+          result={seriesDrawResult}
+          liveSeries={seriesList.find((s) => s.id === seriesDrawResult.seriesId) || null}
+          watchedKeys={watchedKeys}
+          canDrawAnother={
+            seriesDrawResult.seriesId === selectedSeriesForDraw?.id
+              ? seriesDrawEligibleEpisodes.length > 1
+              : true
+          }
+          onDrawAgain={() => {
+            void handleDrawFromSeries();
+          }}
+          onToggleWatched={handleToggleWatchedEpisode}
+          onQuickUpdateEpisode={onQuickUpdateEpisode}
+        />
+      )}
+
       {/* Card do Resultado Sorteado (Modos 1 a 4) */}
-      {mode !== 'marathon' && result && (
+      {mode !== 'marathon' && mode !== 'by_series' && result && (
         <section key={result.drawKey} className="result-card" aria-label="Resultado sorteado">
           <div className="result-eyebrow">
             <span className="result-episode-code">

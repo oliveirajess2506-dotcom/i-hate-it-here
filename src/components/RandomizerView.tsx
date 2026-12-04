@@ -12,6 +12,7 @@ import {
   History,
   Tv,
   Check,
+  Trash2,
 } from 'lucide-react';
 import { FESTIVE_THEMES, MOOD_OPTIONS } from '../constants/catalog';
 import type {
@@ -30,6 +31,7 @@ interface RandomizerViewProps {
   onRecordDraw: (
     item: Omit<DrawHistoryItem, 'id' | 'profile_id' | 'drawn_at'>
   ) => Promise<void>;
+  onClearHistory: () => Promise<void>;
   onQuickUpdateEpisode: (
     seriesId: string,
     seasonNumber: number,
@@ -72,6 +74,7 @@ export function RandomizerView({
   seriesList,
   history,
   onRecordDraw,
+  onClearHistory,
   onQuickUpdateEpisode,
 }: RandomizerViewProps) {
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
@@ -80,6 +83,8 @@ export function RandomizerView({
   const [themeOrGenreType, setThemeOrGenreType] = useState<'festive' | 'genre'>('festive');
   const [selectedFestive, setSelectedFestive] = useState<FestiveTag>('Natal');
   const [selectedGenre, setSelectedGenre] = useState<string>('');
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
 
   const [result, setResult] = useState<DisplayedResult | null>(() => {
     if (history.length === 0) return null;
@@ -639,9 +644,57 @@ export function RandomizerView({
             <History size={15} color="var(--primary)" />
             Últimos 5 sorteios
           </span>
-          <span style={{ fontSize: '0.73rem', fontWeight: 500, color: 'var(--text-muted)' }}>
-            Salvo no seu perfil
-          </span>
+
+          {history.length === 0 ? (
+            <span style={{ fontSize: '0.73rem', fontWeight: 500, color: 'var(--text-muted)' }}>
+              Salvo no seu perfil
+            </span>
+          ) : confirmClearHistory ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-danger-soft btn-sm"
+                style={{ minHeight: 28, padding: '4px 10px', fontSize: '0.74rem' }}
+                disabled={clearingHistory}
+                onClick={async () => {
+                  setClearingHistory(true);
+                  try {
+                    await onClearHistory();
+                    setConfirmClearHistory(false);
+                  } finally {
+                    setClearingHistory(false);
+                  }
+                }}
+              >
+                Confirmar
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ minHeight: 28, padding: '4px 8px', fontSize: '0.74rem' }}
+                disabled={clearingHistory}
+                onClick={() => setConfirmClearHistory(false)}
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              id="btn-clear-history"
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{
+                minHeight: 28,
+                padding: '4px 9px',
+                fontSize: '0.75rem',
+                color: 'var(--text-secondary)',
+              }}
+              onClick={() => setConfirmClearHistory(true)}
+            >
+              <Trash2 size={13} />
+              Limpar
+            </button>
+          )}
         </div>
 
         {history.length === 0 ? (

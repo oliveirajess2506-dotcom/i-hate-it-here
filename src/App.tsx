@@ -16,6 +16,7 @@ import { AddSeriesModal } from './components/AddSeriesModal';
 import { CopyFromProfileModal } from './components/CopyFromProfileModal';
 import { SettingsModal } from './components/SettingsModal';
 import {
+  clearDrawHistory,
   deleteSeries,
   getCurrentSessionProfile,
   getDrawHistory,
@@ -141,6 +142,17 @@ export function App() {
       setHistory(updated);
     } catch {
       // mantém sorteio na tela mesmo se histórico falhar
+    }
+  }
+
+  async function handleClearHistory() {
+    if (!currentProfile) return;
+    try {
+      await clearDrawHistory(currentProfile.id);
+      setHistory([]);
+      notify('Histórico de sorteios limpo!');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erro ao limpar histórico.');
     }
   }
 
@@ -286,6 +298,7 @@ export function App() {
             seriesList={seriesList}
             history={history}
             onRecordDraw={handleRecordDraw}
+            onClearHistory={handleClearHistory}
             onQuickUpdateEpisode={handleQuickUpdateEpisode}
           />
         ) : (

@@ -762,6 +762,18 @@ export async function recordDraw(
   return mine;
 }
 
+export async function clearDrawHistory(profileId: string): Promise<void> {
+  const sb = getSupabaseClient();
+  if (sb) {
+    const { error } = await sb.from('draw_history').delete().eq('profile_id', profileId);
+    if (error) throw new Error(`Erro ao limpar histórico: ${error.message}`);
+    return;
+  }
+
+  const others = readLocalHistory().filter((h) => h.profile_id !== profileId);
+  writeLocalHistory(others);
+}
+
 /**
  * Popula o catálogo inicial de 29 séries para o perfil da Jéssica.
  * Usa dados base imediatos (instantâneo) — podendo em seguida ser enriquecido ao vivo pelo TMDB.

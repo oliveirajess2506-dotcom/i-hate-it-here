@@ -359,36 +359,60 @@ export async function listSeriesByProfile(profileId: string): Promise<Series[]> 
     if (!seriesRows || seriesRows.length === 0) return [];
 
     const seriesIds = seriesRows.map((s) => s.id as string);
-    const [{ data: seasonRows }, { data: episodeRows }] = await Promise.all([
-      sb
+
+    // Paginação em lotes de 1000 para superar o limite padrão do Supabase PostgREST
+    // (as 29 séries têm ~4.900 episódios no total)
+    const PAGE_SIZE = 1000;
+
+    const seasonRows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error: sErr } = await sb
         .from('seasons')
         .select('*')
         .in('series_id', seriesIds)
-        .order('season_number', { ascending: true }),
-      sb
+        .order('series_id', { ascending: true })
+        .order('season_number', { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (sErr) throw new Error(`Erro ao carregar temporadas: ${sErr.message}`);
+      if (!data || data.length === 0) break;
+      seasonRows.push(...data);
+      if (data.length < PAGE_SIZE) break;
+    }
+
+    const episodeRows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error: eErr } = await sb
         .from('episodes')
         .select('*')
         .in('series_id', seriesIds)
+        .order('series_id', { ascending: true })
         .order('season_number', { ascending: true })
-        .order('episode_number', { ascending: true }),
-    ]);
+        .order('episode_number', { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (eErr) throw new Error(`Erro ao carregar episódios: ${eErr.message}`);
+      if (!data || data.length === 0) break;
+      episodeRows.push(...data);
+      if (data.length < PAGE_SIZE) break;
+    }
 
     const seasonsBySeries = new Map<string, Season[]>();
-    (seasonRows || []).forEach((s) => {
-      const list = seasonsBySeries.get(s.series_id) || [];
-      list.push(s as Season);
-      seasonsBySeries.set(s.series_id, list);
+    seasonRows.forEach((s) => {
+      const sid = s.series_id as string;
+      const list = seasonsBySeries.get(sid) || [];
+      list.push(s as unknown as Season);
+      seasonsBySeries.set(sid, list);
     });
 
     const episodesBySeries = new Map<string, Episode[]>();
-    (episodeRows || []).forEach((e) => {
-      const list = episodesBySeries.get(e.series_id) || [];
+    episodeRows.forEach((e) => {
+      const sid = e.series_id as string;
+      const list = episodesBySeries.get(sid) || [];
       list.push({
-        ...(e as Episode),
-        festive_tags: (e.festive_tags || []) as FestiveTag[],
-        personal_note: e.personal_note || '',
+        ...(e as unknown as Episode),
+        festive_tags: ((e.festive_tags as FestiveTag[]) || []) as FestiveTag[],
+        personal_note: (e.personal_note as string) || '',
       });
-      episodesBySeries.set(e.series_id, list);
+      episodesBySeries.set(sid, list);
     });
 
     const assembled: Series[] = seriesRows.map((row) => ({
@@ -449,25 +473,41 @@ export async function saveSeries(
       seriesId = data.id as string;
     }
 
-    // Recria temporadas e episódios atualizados de forma limpa
+    // Recria temporadas e episódios atualizados de forma limpa (deduplicando chaves)
+    const uniqueSeasons = Array.from(
+      new Map(
+        seriesInput.seasons
+          .filter((s) => s.season_number >= 1)
+          .map((s) => [s.season_number, s])
+      ).values()
+    );
+
     await sb.from('seasons').delete().eq('series_id', seriesId);
-    if (seriesInput.seasons.length > 0) {
+    if (uniqueSeasons.length > 0) {
       const { error: sErr } = await sb.from('seasons').insert(
-        seriesInput.seasons.map((s) => ({
+        uniqueSeasons.map((s) => ({
           series_id: seriesId,
           season_number: s.season_number,
-          episode_count: s.episode_count,
+          episode_count: Math.max(0, s.episode_count),
           name: s.name || `Temporada ${s.season_number}`,
         }))
       );
       if (sErr) throw new Error(`Erro ao salvar temporadas: ${sErr.message}`);
     }
 
+    const uniqueEpisodes = Array.from(
+      new Map(
+        seriesInput.episodes
+          .filter((ep) => ep.season_number >= 1 && ep.episode_number >= 1)
+          .map((ep) => [`${ep.season_number}-${ep.episode_number}`, ep])
+      ).values()
+    );
+
     await sb.from('episodes').delete().eq('series_id', seriesId);
-    if (seriesInput.episodes.length > 0) {
+    if (uniqueEpisodes.length > 0) {
       const BATCH_SIZE = 200;
-      for (let i = 0; i < seriesInput.episodes.length; i += BATCH_SIZE) {
-        const batch = seriesInput.episodes.slice(i, i + BATCH_SIZE).map((ep) => ({
+      for (let i = 0; i < uniqueEpisodes.length; i += BATCH_SIZE) {
+        const batch = uniqueEpisodes.slice(i, i + BATCH_SIZE).map((ep) => ({
           series_id: seriesId,
           season_number: ep.season_number,
           episode_number: ep.episode_number,

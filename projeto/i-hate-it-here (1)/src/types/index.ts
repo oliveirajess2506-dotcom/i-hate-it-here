@@ -1,0 +1,103 @@
+export type DurationCategory = '20' | '45';
+export type DurationFilter = 'all' | '20' | '45';
+
+export type FestiveTag = 'Natal' | 'Halloween' | 'Ação de Graças';
+
+export type MoodTag =
+  | 'Conforto & Leveza'
+  | 'Dar Risada'
+  | 'Ação & Heróis'
+  | 'Drama & Mistério'
+  | 'Nostalgia';
+
+export type DrawMode = 'random' | 'mood' | 'genre_or_theme' | 'supreme';
+
+export interface Profile {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_color: string;
+  created_at: string;
+}
+
+export interface Season {
+  id?: string;
+  series_id?: string;
+  season_number: number;
+  episode_count: number;
+  name?: string;
+}
+
+export interface Episode {
+  id?: string;
+  series_id?: string;
+  season_number: number;
+  episode_number: number;
+  title: string;
+  title_en?: string;
+  synopsis: string;
+  synopsis_en?: string;
+  festive_tags: FestiveTag[];
+  is_supreme_comfort: boolean;
+  personal_note: string;
+}
+
+export interface Series {
+  id: string;
+  profile_id: string;
+  tmdb_id: number | null;
+  name: string;
+  original_name?: string;
+  genres: string[];
+  moods: MoodTag[];
+  duration_category: DurationCategory;
+  avg_runtime: number;
+  streaming_providers: string[];
+  is_active: boolean;
+  total_seasons: number;
+  tmdb_synced?: boolean;
+  seasons: Season[];
+  episodes: Episode[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DrawHistoryItem {
+  id: string;
+  profile_id: string;
+  series_id: string | null;
+  series_name: string;
+  season_number: number;
+  episode_number: number;
+  episode_title: string;
+  synopsis: string;
+  personal_note: string;
+  streaming_providers: string[];
+  festive_tags: FestiveTag[];
+  duration_category: DurationCategory;
+  is_supreme_comfort: boolean;
+  mode_used: string;
+  drawn_at: string;
+}
+
+export interface AppConfig {
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  tmdbApiKey: string;
+}
+
+export interface TmdbSearchResult {
+  id: number;
+  name: string;
+  original_name: string;
+  first_air_date: string;
+  overview: string;
+  genre_ids: number[];
+}
+
+export interface SyncProgress {
+  current: number;
+  total: number;
+  currentSeriesName: string;
+  status: string;
+}

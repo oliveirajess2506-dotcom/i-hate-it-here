@@ -295,11 +295,14 @@ export function App() {
           </div>
         ) : activeTab === 'randomizer' ? (
           <RandomizerView
+            key={currentProfile.id}
+            profileId={currentProfile.id}
             seriesList={seriesList}
             history={history}
             onRecordDraw={handleRecordDraw}
             onClearHistory={handleClearHistory}
             onQuickUpdateEpisode={handleQuickUpdateEpisode}
+            onNotify={notify}
           />
         ) : (
           <CatalogView

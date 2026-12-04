@@ -13,19 +13,39 @@ import {
   Tv,
   Check,
   Trash2,
+  Clapperboard,
 } from 'lucide-react';
 import { FESTIVE_THEMES, MOOD_OPTIONS } from '../constants/catalog';
+import { MarathonModePanel } from './MarathonModePanel';
+import { MarathonScheduleView } from './MarathonScheduleView';
+import {
+  clearWatchedEpisodesInStorage,
+  loadMarathonSession,
+  loadWatchedEpisodes,
+  makeEpisodeWatchKey,
+  saveMarathonSession,
+  toggleWatchedEpisodeInStorage,
+} from '../services/marathonStorage';
+import {
+  buildMarathonSession,
+  findMarathonCandidates,
+  findReplacementForMarathonSlot,
+} from '../utils/marathonEngine';
 import type {
   DrawHistoryItem,
   DrawMode,
   DurationFilter,
   Episode,
   FestiveTag,
+  MarathonDurationPreset,
+  MarathonSession,
+  MarathonThemeId,
   MoodTag,
   Series,
 } from '../types';
 
 interface RandomizerViewProps {
+  profileId: string;
   seriesList: Series[];
   history: DrawHistoryItem[];
   onRecordDraw: (
@@ -38,6 +58,7 @@ interface RandomizerViewProps {
     episodeNumber: number,
     patch: Partial<Pick<Episode, 'is_supreme_comfort' | 'personal_note'>>
   ) => Promise<void>;
+  onNotify?: (message: string) => void;
 }
 
 interface Candidate {
@@ -71,11 +92,13 @@ function formatTimeShort(iso: string): string {
 }
 
 export function RandomizerView({
+  profileId,
   seriesList,
   history,
   onRecordDraw,
   onClearHistory,
   onQuickUpdateEpisode,
+  onNotify,
 }: RandomizerViewProps) {
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
   const [mode, setMode] = useState<DrawMode>('random');
@@ -85,6 +108,26 @@ export function RandomizerView({
   const [selectedGenre, setSelectedGenre] = useState<string>('');
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
+
+  // Estado do Modo 5 — Modo Maratona (isolado por perfil)
+  const [marathonThemeId, setMarathonThemeId] = useState<MarathonThemeId>('natal');
+  const [marathonCustomQuery, setMarathonCustomQuery] = useState('');
+  const [marathonDurationPreset, setMarathonDurationPreset] =
+    useState<MarathonDurationPreset>(120);
+  const [marathonCustomHours, setMarathonCustomHours] = useState(1);
+  const [marathonCustomMinutes, setMarathonCustomMinutes] = useState(30);
+  const [marathonExcludeWatched, setMarathonExcludeWatched] = useState(true);
+  const [marathonExcludedSeriesIds, setMarathonExcludedSeriesIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [watchedKeys, setWatchedKeys] = useState<Set<string>>(() =>
+    loadWatchedEpisodes(profileId)
+  );
+  const [marathonSession, setMarathonSession] = useState<MarathonSession | null>(() =>
+    loadMarathonSession(profileId)
+  );
+  const [marathonError, setMarathonError] = useState('');
+  const [marathonSwapNotice, setMarathonSwapNotice] = useState('');
 
   const [result, setResult] = useState<DisplayedResult | null>(() => {
     if (history.length === 0) return null;
@@ -111,7 +154,14 @@ export function RandomizerView({
   const [noteDraft, setNoteDraft] = useState('');
   const [emptyNotice, setEmptyNotice] = useState('');
 
-  // Considera apenas séries com a chavinha "Ativa no sorteio" ligada
+  // Todas as séries ativas do catálogo (usadas pelo Modo 5 independente do filtro ~20/~45 min)
+  const allActiveSeries = useMemo(() => {
+    return seriesList
+      .filter((s) => s.is_active && s.episodes.length > 0)
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }, [seriesList]);
+
+  // Considera apenas séries com a chavinha "Ativa no sorteio" ligada (Modos 1 a 4)
   const activeSeries = useMemo(() => {
     return seriesList.filter((s) => {
       if (!s.is_active) return false;
@@ -119,6 +169,29 @@ export function RandomizerView({
       return s.episodes.length > 0;
     });
   }, [seriesList, durationFilter]);
+
+  const effectiveMarathonTargetMinutes = useMemo(() => {
+    if (marathonDurationPreset !== 'custom') return marathonDurationPreset;
+    return Math.max(15, marathonCustomHours * 60 + marathonCustomMinutes);
+  }, [marathonDurationPreset, marathonCustomHours, marathonCustomMinutes]);
+
+  const marathonCandidatePool = useMemo(() => {
+    return findMarathonCandidates({
+      seriesList,
+      themeId: marathonThemeId,
+      customThemeQuery: marathonCustomQuery,
+      excludeWatched: marathonExcludeWatched,
+      watchedKeys,
+      excludedSeriesIds: marathonExcludedSeriesIds,
+    });
+  }, [
+    seriesList,
+    marathonThemeId,
+    marathonCustomQuery,
+    marathonExcludeWatched,
+    watchedKeys,
+    marathonExcludedSeriesIds,
+  ]);
 
   // Lista dinâmica de gêneros disponíveis nas séries ativas
   const availableGenres = useMemo(() => {
@@ -274,6 +347,9 @@ export function RandomizerView({
     });
     setSynopsisOpen(false);
     setEditingNote(false);
+    if (mode === 'marathon') {
+      setMode('random');
+    }
   }
 
   async function handleToggleResultStar() {
@@ -295,45 +371,202 @@ export function RandomizerView({
     });
   }
 
+  // ============================================================================
+  // Ações do Modo 5 — Modo Maratona
+  // ============================================================================
+
+  function persistMarathonSession(next: MarathonSession | null) {
+    setMarathonSession(next);
+    saveMarathonSession(profileId, next);
+  }
+
+  function handleGenerateMarathon() {
+    setMarathonError('');
+    setMarathonSwapNotice('');
+
+    const previousKeys = marathonSession
+      ? new Set(
+          marathonSession.items.map((item) =>
+            makeEpisodeWatchKey(item.seriesId, item.seasonNumber, item.episodeNumber)
+          )
+        )
+      : undefined;
+
+    const { session, errorMessage } = buildMarathonSession({
+      profileId,
+      seriesList,
+      themeId: marathonThemeId,
+      customThemeQuery: marathonCustomQuery,
+      targetMinutes: effectiveMarathonTargetMinutes,
+      excludeWatched: marathonExcludeWatched,
+      watchedKeys,
+      excludedSeriesIds: marathonExcludedSeriesIds,
+      previousEpisodeKeys: previousKeys,
+    });
+
+    if (!session) {
+      persistMarathonSession(null);
+      setMarathonError(errorMessage || 'Não foi possível montar a maratona com os filtros atuais.');
+      return;
+    }
+
+    persistMarathonSession(session);
+  }
+
+  function handleStartMarathon() {
+    if (!marathonSession) return;
+    const updated: MarathonSession = {
+      ...marathonSession,
+      started: true,
+      startedAt: marathonSession.startedAt || new Date().toISOString(),
+    };
+    persistMarathonSession(updated);
+    onNotify?.('Maratona iniciada! Marque cada episódio conforme assistir.');
+  }
+
+  function handlePauseMarathon() {
+    if (!marathonSession) return;
+    const updated: MarathonSession = {
+      ...marathonSession,
+      started: false,
+    };
+    persistMarathonSession(updated);
+  }
+
+  function handleToggleWatchedEpisode(episodeKey: string, label: string) {
+    const { watched, isNowWatched } = toggleWatchedEpisodeInStorage(profileId, episodeKey);
+    setWatchedKeys(watched);
+    onNotify?.(isNowWatched ? `Marcado como assistido: ${label}` : `Desmarcado: ${label}`);
+  }
+
+  function handleClearWatchedEpisodes() {
+    clearWatchedEpisodesInStorage(profileId);
+    setWatchedKeys(new Set());
+    onNotify?.('Marcações de episódios assistidos limpas!');
+  }
+
+  function handleToggleExcludeSeries(seriesId: string) {
+    setMarathonExcludedSeriesIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(seriesId)) {
+        next.delete(seriesId);
+      } else {
+        next.add(seriesId);
+      }
+      return next;
+    });
+  }
+
+  function handleSwapMarathonItem(index: number) {
+    if (!marathonSession) return;
+    setMarathonSwapNotice('');
+
+    const { replacement, reason } = findReplacementForMarathonSlot({
+      session: marathonSession,
+      slotIndex: index,
+      seriesList,
+      excludeWatched: marathonExcludeWatched,
+      watchedKeys,
+      excludedSeriesIds: marathonExcludedSeriesIds,
+    });
+
+    if (!replacement) {
+      setMarathonSwapNotice(
+        reason || 'Não há outro episódio compatível disponível para trocar neste momento.'
+      );
+      return;
+    }
+
+    const nextItems = [...marathonSession.items];
+    nextItems[index] = replacement;
+    persistMarathonSession({
+      ...marathonSession,
+      items: nextItems,
+    });
+    onNotify?.(
+      `Episódio trocado por ${replacement.seriesName} T${String(replacement.seasonNumber).padStart(
+        2,
+        '0'
+      )}E${String(replacement.episodeNumber).padStart(2, '0')}!`
+    );
+  }
+
+  function handleRemoveMarathonItem(index: number) {
+    if (!marathonSession) return;
+    setMarathonSwapNotice('');
+    const removed = marathonSession.items[index];
+    const nextItems = marathonSession.items.filter((_, idx) => idx !== index);
+    persistMarathonSession({
+      ...marathonSession,
+      items: nextItems,
+    });
+    if (removed) {
+      onNotify?.(`"${removed.episodeTitle}" removido da maratona.`);
+    }
+  }
+
+  function handleMoveMarathonItem(index: number, direction: 'up' | 'down') {
+    if (!marathonSession) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= marathonSession.items.length) return;
+    const nextItems = [...marathonSession.items];
+    const [moved] = nextItems.splice(index, 1);
+    nextItems.splice(targetIndex, 0, moved);
+    persistMarathonSession({
+      ...marathonSession,
+      items: nextItems,
+    });
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Filtro rápido de duração no topo do sorteador */}
-      <div className="duration-bar" role="group" aria-label="Filtro rápido de duração">
-        <button
-          id="dur-all"
-          type="button"
-          className={`duration-pill ${durationFilter === 'all' ? 'active' : ''}`}
-          onClick={() => setDurationFilter('all')}
-        >
-          Qualquer duração
-        </button>
-        <button
-          id="dur-20"
-          type="button"
-          className={`duration-pill ${durationFilter === '20' ? 'active' : ''}`}
-          onClick={() => setDurationFilter('20')}
-        >
-          Tenho ~20 min
-        </button>
-        <button
-          id="dur-45"
-          type="button"
-          className={`duration-pill ${durationFilter === '45' ? 'active' : ''}`}
-          onClick={() => setDurationFilter('45')}
-        >
-          Tenho ~45 min
-        </button>
-      </div>
+      {/* Filtro rápido de duração no topo do sorteador (Modos 1 a 4) */}
+      {mode !== 'marathon' && (
+        <div className="duration-bar" role="group" aria-label="Filtro rápido de duração">
+          <button
+            id="dur-all"
+            type="button"
+            className={`duration-pill ${durationFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setDurationFilter('all')}
+          >
+            Qualquer duração
+          </button>
+          <button
+            id="dur-20"
+            type="button"
+            className={`duration-pill ${durationFilter === '20' ? 'active' : ''}`}
+            onClick={() => setDurationFilter('20')}
+          >
+            Tenho ~20 min
+          </button>
+          <button
+            id="dur-45"
+            type="button"
+            className={`duration-pill ${durationFilter === '45' ? 'active' : ''}`}
+            onClick={() => setDurationFilter('45')}
+          >
+            Tenho ~45 min
+          </button>
+        </div>
+      )}
 
-      {/* 4 Modos de Sorteio */}
+      {/* 5 Modos de Sorteio */}
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <h2 style={{ fontSize: '1.02rem' }}>Escolha o modo de sorteio</h2>
-          <span className="badge badge-soft">
-            {eligibleCandidates.bySeries.size}{' '}
-            {eligibleCandidates.bySeries.size === 1 ? 'série' : 'séries'} ·{' '}
-            {eligibleCandidates.flat.length} eps
-          </span>
+          {mode === 'marathon' ? (
+            <span className="badge badge-soft">
+              {marathonCandidatePool.bySeries.size}{' '}
+              {marathonCandidatePool.bySeries.size === 1 ? 'série' : 'séries'} ·{' '}
+              {marathonCandidatePool.candidates.length} eps
+            </span>
+          ) : (
+            <span className="badge badge-soft">
+              {eligibleCandidates.bySeries.size}{' '}
+              {eligibleCandidates.bySeries.size === 1 ? 'série' : 'séries'} ·{' '}
+              {eligibleCandidates.flat.length} eps
+            </span>
+          )}
         </div>
 
         <div className="modes-grid">
@@ -399,6 +632,27 @@ export function RandomizerView({
             </div>
             <div className="mode-title">Conforto Supremo</div>
             <div className="mode-desc">Só favoritos com estrela ★</div>
+          </button>
+
+          <button
+            id="mode-marathon"
+            type="button"
+            className={`mode-card mode-card-full ${mode === 'marathon' ? 'active' : ''}`}
+            onClick={() => {
+              setMode('marathon');
+              setMarathonError('');
+            }}
+          >
+            <div className="mode-card-top">
+              <span className="mode-icon">
+                <Clapperboard size={16} />
+              </span>
+              <span className="mode-number">Modo 5</span>
+            </div>
+            <div className="mode-title">Modo Maratona</div>
+            <div className="mode-desc">
+              Monte uma sequência de episódios de diferentes séries que tenham uma temática em comum.
+            </div>
           </button>
         </div>
 
@@ -478,21 +732,76 @@ export function RandomizerView({
           </div>
         )}
 
-        {emptyNotice && <div className="alert alert-warn">{emptyNotice}</div>}
+        {/* Sub-opções e CTA do Modo 5 — Modo Maratona */}
+        {mode === 'marathon' ? (
+          <MarathonModePanel
+            activeSeries={allActiveSeries}
+            themeId={marathonThemeId}
+            onSelectTheme={(t) => {
+              setMarathonThemeId(t);
+              setMarathonError('');
+            }}
+            customThemeQuery={marathonCustomQuery}
+            onChangeCustomThemeQuery={(v) => {
+              setMarathonCustomQuery(v);
+              setMarathonError('');
+            }}
+            durationPreset={marathonDurationPreset}
+            onSelectDurationPreset={setMarathonDurationPreset}
+            customHours={marathonCustomHours}
+            customMinutes={marathonCustomMinutes}
+            onChangeCustomHours={setMarathonCustomHours}
+            onChangeCustomMinutes={setMarathonCustomMinutes}
+            effectiveTargetMinutes={effectiveMarathonTargetMinutes}
+            excludeWatched={marathonExcludeWatched}
+            onToggleExcludeWatched={() => setMarathonExcludeWatched((v) => !v)}
+            watchedCount={watchedKeys.size}
+            onClearWatched={handleClearWatchedEpisodes}
+            excludedSeriesIds={marathonExcludedSeriesIds}
+            onToggleExcludeSeries={handleToggleExcludeSeries}
+            onClearExcludedSeries={() => setMarathonExcludedSeriesIds(new Set())}
+            candidatePool={marathonCandidatePool}
+            errorNotice={marathonError}
+            onGenerateMarathon={handleGenerateMarathon}
+          />
+        ) : (
+          <>
+            {emptyNotice && <div className="alert alert-warn">{emptyNotice}</div>}
 
-        <button
-          id="btn-draw-episode"
-          type="button"
-          className="btn btn-primary btn-primary-lg"
-          onClick={handleDraw}
-        >
-          <Shuffle size={19} />
-          Sortear Episódio de Conforto
-        </button>
+            <button
+              id="btn-draw-episode"
+              type="button"
+              className="btn btn-primary btn-primary-lg"
+              onClick={handleDraw}
+            >
+              <Shuffle size={19} />
+              Sortear Episódio de Conforto
+            </button>
+          </>
+        )}
       </section>
 
-      {/* Card do Resultado Sorteado */}
-      {result && (
+      {/* Card da Programação do Modo 5 — Modo Maratona */}
+      {mode === 'marathon' && marathonSession && (
+        <MarathonScheduleView
+          session={marathonSession}
+          seriesList={seriesList}
+          watchedKeys={watchedKeys}
+          unsyncedActiveSeriesCount={marathonCandidatePool.unsyncedActiveSeriesCount}
+          swapNotice={marathonSwapNotice}
+          onRerollMarathon={handleGenerateMarathon}
+          onStartMarathon={handleStartMarathon}
+          onPauseMarathon={handlePauseMarathon}
+          onToggleWatched={handleToggleWatchedEpisode}
+          onSwapItem={handleSwapMarathonItem}
+          onRemoveItem={handleRemoveMarathonItem}
+          onMoveItem={handleMoveMarathonItem}
+          onQuickUpdateEpisode={onQuickUpdateEpisode}
+        />
+      )}
+
+      {/* Card do Resultado Sorteado (Modos 1 a 4) */}
+      {mode !== 'marathon' && result && (
         <section key={result.drawKey} className="result-card" aria-label="Resultado sorteado">
           <div className="result-eyebrow">
             <span className="result-episode-code">

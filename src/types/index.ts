@@ -10,7 +10,66 @@ export type MoodTag =
   | 'Drama & Mistério'
   | 'Nostalgia';
 
-export type DrawMode = 'random' | 'mood' | 'genre_or_theme' | 'supreme';
+export type DrawMode = 'random' | 'mood' | 'genre_or_theme' | 'supreme' | 'marathon';
+
+export type MarathonPredefinedThemeId =
+  | 'natal'
+  | 'halloween'
+  | 'dia_dos_namorados'
+  | 'acao_de_gracas'
+  | 'aniversarios'
+  | 'casamentos'
+  | 'formaturas'
+  | 'viagens'
+  | 'musicais'
+  | 'praia_verao'
+  | 'nostalgia_2000'
+  | 'engracados'
+  | 'suspense'
+  | 'reunioes_familia'
+  | 'festas_comemoracoes';
+
+export type MarathonThemeId = MarathonPredefinedThemeId | 'custom';
+
+export type MarathonDurationPreset = 60 | 120 | 180 | 300 | 'custom';
+
+export interface MarathonThemeOption {
+  id: MarathonPredefinedThemeId;
+  label: string;
+  shortHint: string;
+}
+
+export interface MarathonScheduleItem {
+  itemId: string;
+  seriesId: string;
+  seriesName: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  episodeTitle: string;
+  synopsis: string;
+  personalNote: string;
+  streamingProviders: string[];
+  festiveTags: FestiveTag[];
+  isSupremeComfort: boolean;
+  runtimeMinutes: number;
+  matchReason: string;
+}
+
+export interface MarathonSession {
+  id: string;
+  profileId: string;
+  themeId: MarathonThemeId;
+  themeLabel: string;
+  customThemeQuery: string;
+  targetMinutes: number;
+  items: MarathonScheduleItem[];
+  totalAvailableMatches: number;
+  totalAvailableSeries: number;
+  started: boolean;
+  startedAt?: string;
+  createdAt: string;
+  insufficientWarning?: string;
+}
 
 export interface Profile {
   id: string;
@@ -40,6 +99,7 @@ export interface Episode {
   festive_tags: FestiveTag[];
   is_supreme_comfort: boolean;
   personal_note: string;
+  runtime?: number;
 }
 
 export interface Series {

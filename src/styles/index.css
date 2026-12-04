@@ -1407,3 +1407,504 @@ p {
     transform: rotate(360deg);
   }
 }
+
+/* ============================================================================
+   Modo 5 — Modo Maratona (Expansão no Design System Lavanda)
+   ============================================================================ */
+
+.mode-card-full {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FBF8FF 100%);
+}
+
+.mode-card-full.active {
+  background: linear-gradient(135deg, #FAF6FF 0%, #F2E9FE 100%);
+}
+
+.marathon-config {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding-top: 2px;
+}
+
+.marathon-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.marathon-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.marathon-mini-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--badge-text);
+  background: var(--bg-soft);
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+}
+
+.marathon-custom-theme-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  border-radius: 15px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.marathon-hint-text {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.marathon-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (min-width: 460px) {
+  .marathon-duration-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.marathon-dur-pill {
+  padding: 9px 8px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  border: 1.5px solid transparent;
+  text-align: center;
+  transition: all 0.16s ease;
+}
+
+.marathon-dur-pill:hover {
+  background: #E5DAF7;
+  color: var(--badge-text);
+}
+
+.marathon-dur-pill.active {
+  background: var(--primary);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(139, 104, 199, 0.28);
+}
+
+.marathon-custom-duration-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.marathon-time-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.marathon-time-field .input {
+  padding: 9px 11px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.marathon-time-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  min-width: 78px;
+}
+
+.marathon-time-preview span {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.marathon-time-preview strong {
+  font-size: 0.88rem;
+  font-family: var(--font-display);
+}
+
+.marathon-filters-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.marathon-filter-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.marathon-switch-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.marathon-filter-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.marathon-filter-sub {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.marathon-accordion-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-primary);
+}
+
+.marathon-series-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.marathon-series-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.marathon-series-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  color: var(--badge-text);
+  transition: all 0.14s ease;
+}
+
+.marathon-series-chip:hover {
+  border-color: var(--primary);
+  background: var(--badge-bg);
+}
+
+.marathon-series-chip.excluded {
+  background: var(--danger-bg);
+  border-color: #F2C4CA;
+  color: var(--danger-text);
+  text-decoration: line-through;
+}
+
+/* Resultado e Programação da Maratona */
+
+.marathon-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.marathon-stat-tile {
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 15px;
+  padding: 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+
+.marathon-stat-label {
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.marathon-stat-value {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--badge-text);
+}
+
+.marathon-progress-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.marathon-actions-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.marathon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.marathon-item-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+
+.marathon-item-card.next-up {
+  border-color: var(--primary);
+  background: #FCF9FF;
+  box-shadow: 0 4px 14px rgba(139, 104, 199, 0.14);
+}
+
+.marathon-item-card.watched {
+  background: #F8FBF9;
+  border-color: #CDE8DB;
+}
+
+.marathon-item-card.watched .marathon-item-series,
+.marathon-item-card.watched .marathon-item-ep-title {
+  opacity: 0.78;
+}
+
+.marathon-item-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.marathon-item-index-col {
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.marathon-order-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.marathon-order-badge.done {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.marathon-item-header-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.marathon-item-series {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.marathon-item-ep-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--badge-text);
+  margin-top: 2px;
+}
+
+.marathon-item-code {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.marathon-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.marathon-reason-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--badge-text);
+  background: var(--bg-soft);
+  border-radius: 11px;
+  padding: 7px 10px;
+  line-height: 1.35;
+}
+
+.marathon-providers-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.marathon-providers-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.marathon-details-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.marathon-item-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #F1EBFA;
+}
+
+.marathon-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.15s ease;
+}
+
+.marathon-watch-btn:hover {
+  border-color: var(--primary);
+  color: var(--badge-text);
+}
+
+.marathon-watch-btn.checked {
+  background: var(--success-bg);
+  border-color: #B7DFCB;
+  color: var(--success-text);
+}
+
+.marathon-item-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.marathon-ctrl-btn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: all 0.14s ease;
+}
+
+.marathon-ctrl-btn:hover:not(:disabled) {
+  background: var(--badge-bg);
+  border-color: var(--border-strong);
+  color: var(--badge-text);
+}
+
+.marathon-ctrl-btn.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: #F2C4CA;
+  color: var(--danger-text);
+}
+
+.marathon-ctrl-text {
+  padding: 0 10px;
+}
+

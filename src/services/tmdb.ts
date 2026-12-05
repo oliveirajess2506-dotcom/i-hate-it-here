@@ -28,6 +28,7 @@ interface TmdbSeasonResponse {
     name?: string;
     overview?: string;
     runtime?: number | null;
+    air_date?: string | null;
   }[];
 }
 
@@ -222,6 +223,7 @@ export async function fetchFullSeriesFromTmdb(
           collectedRuntimes.push(runtime);
         }
 
+        const airDate = (ptEp?.air_date || enEp?.air_date || '').trim();
         const festiveTags = detectFestiveTags(titlePt, synopsisPt, titleEn, synopsisEn);
 
         episodes.push({
@@ -234,6 +236,8 @@ export async function fetchFullSeriesFromTmdb(
           festive_tags: festiveTags,
           is_supreme_comfort: false,
           personal_note: '',
+          runtime: runtime && runtime > 0 ? runtime : undefined,
+          air_date: airDate || undefined,
         });
       }
 

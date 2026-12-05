@@ -106,6 +106,7 @@ export interface Episode {
   is_supreme_comfort: boolean;
   personal_note: string;
   runtime?: number;
+  air_date?: string;
 }
 
 export interface Series {
@@ -166,4 +167,143 @@ export interface SyncProgress {
   total: number;
   currentSeriesName: string;
   status: string;
+}
+
+// ============================================================================
+// Sistema de Acompanhamento Individual, Universos Compartilhados e Maratonas
+// ============================================================================
+
+export type UniverseViewingMode = 'release' | 'chronological' | 'recommended';
+
+export type CrossoverRelationType =
+  | 'crossover'
+  | 'direct_continuation'
+  | 'guest_appearance'
+  | 'important_reference'
+  | 'shared_event'
+  | 'two_part_story';
+
+export type CrossoverImportance = 'required' | 'recommended' | 'optional';
+
+export interface UniverseShowDefinition {
+  slug: string;
+  name: string;
+  originalName: string;
+  tvmazeId: number;
+  tmdbId: number;
+  premiereYear: number;
+  role: 'original' | 'spinoff' | 'miniseries' | 'related';
+  roleLabel: string;
+  genres: string[];
+  moods: MoodTag[];
+  durationCategory: DurationCategory;
+  avgRuntime: number;
+  defaultStreamingBR: string[];
+}
+
+export interface CrossoverEventStep {
+  showSlug: string;
+  season: number;
+  episode: number;
+  partLabel?: string;
+  note?: string;
+}
+
+export interface CrossoverEventDefinition {
+  id: string;
+  title: string;
+  type: CrossoverRelationType;
+  importance: CrossoverImportance;
+  shortExplanation: string;
+  steps: CrossoverEventStep[];
+}
+
+export interface UniverseTimelineSlice {
+  showSlug: string;
+  season: number;
+  fromEpisode?: number;
+  toEpisode?: number;
+}
+
+export interface UniverseTimelineBlock {
+  id: string;
+  label: string;
+  eraLabel: string;
+  description: string;
+  /** 'interleave' ordena os slices do bloco por data/horário original de exibição; 'sequential' mantém a ordem dos slices */
+  ordering: 'interleave' | 'sequential';
+  isApproximate?: boolean;
+  approximateReason?: string;
+  slices: UniverseTimelineSlice[];
+}
+
+export interface UniverseDefinition {
+  id: string;
+  name: string;
+  shortName: string;
+  franchise: string;
+  description: string;
+  shows: UniverseShowDefinition[];
+  crossovers: CrossoverEventDefinition[];
+  chronologicalBlocks: UniverseTimelineBlock[];
+  recommendedBlocks: UniverseTimelineBlock[];
+  sourcesNote: string;
+}
+
+/** Tupla compacta verificada: [season, episode, title, airDate, airTimestamp, runtime] */
+export type RawUniverseEpisodeTuple = [number, number, string, string, string, number];
+
+export interface RawUniverseDataset {
+  source: string;
+  verifiedAt: string;
+  shows: Record<string, RawUniverseEpisodeTuple[]>;
+}
+
+export interface UniverseEpisodeCrossoverLink {
+  event: CrossoverEventDefinition;
+  stepIndex: number;
+  totalSteps: number;
+  partLabel?: string;
+  stepNote?: string;
+}
+
+export interface UniverseEpisodeEntry {
+  canonicalKey: string;
+  showSlug: string;
+  showName: string;
+  season: number;
+  episode: number;
+  title: string;
+  synopsis?: string;
+  airDate: string;
+  airTimestamp: string;
+  runtime: number;
+  orderIndex: number;
+  crossoverLinks: UniverseEpisodeCrossoverLink[];
+  blockId?: string;
+  blockLabel?: string;
+  eraLabel?: string;
+  isApproximate?: boolean;
+  approximateReason?: string;
+  catalogSeriesId?: string;
+  streamingProviders?: string[];
+}
+
+export interface UniverseMarathonState {
+  universeId: string;
+  activeMode: UniverseViewingMode;
+  started: boolean;
+  startedAt?: string;
+  updatedAt: string;
+}
+
+export interface UserTrackingState {
+  profileId: string;
+  /** IDs de séries do catálogo com acompanhamento individual ativado (opcional) */
+  trackedSeriesIds: string[];
+  /** Mapa unificado: canonicalEpisodeKey -> ISO timestamp de quando foi assistido */
+  watchedCanonical: Record<string, string>;
+  /** Estado contínuo de maratona por universo ("Continuar de onde parei") */
+  universeMarathons: Record<string, UniverseMarathonState>;
+  updatedAt: string;
 }

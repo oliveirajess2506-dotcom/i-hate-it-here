@@ -18,7 +18,7 @@ import type { DurationCategory, Episode, MoodTag, Season, Series, TmdbSearchResu
 
 interface AddSeriesModalProps {
   profileId: string;
-  onSeriesAdded: (series: Series) => void;
+  onSeriesAdded: (series: Series, enableTracking?: boolean) => void;
   onOpenSettings: () => void;
   onClose: () => void;
 }
@@ -31,6 +31,7 @@ export function AddSeriesModal({
 }: AddSeriesModalProps) {
   const tmdbReady = isTmdbConfigured();
   const [tab, setTab] = useState<'tmdb' | 'manual'>(tmdbReady ? 'tmdb' : 'manual');
+  const [enableTracking, setEnableTracking] = useState(false);
 
   // TMDB tab state
   const [query, setQuery] = useState('');
@@ -97,7 +98,7 @@ export function AddSeriesModal({
         seasons: imported.seasons,
         episodes: imported.episodes,
       });
-      onSeriesAdded(saved);
+      onSeriesAdded(saved, enableTracking);
       onClose();
     } catch (err) {
       setTmdbError(err instanceof Error ? err.message : 'Falha ao importar série do TMDB.');
@@ -185,7 +186,7 @@ export function AddSeriesModal({
         episodes,
       });
 
-      onSeriesAdded(saved);
+      onSeriesAdded(saved, enableTracking);
       onClose();
     } catch (err) {
       setManualError(err instanceof Error ? err.message : 'Erro ao salvar série.');
@@ -230,6 +231,28 @@ export function AddSeriesModal({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <PenLine size={15} />
                 Cadastro Manual
+              </span>
+            </button>
+          </div>
+
+          {/* Opção de ativar ou não o acompanhamento individual de episódios */}
+          <div className="tracker-toggle-banner">
+            <button
+              id="btn-add-series-enable-tracking"
+              type="button"
+              role="switch"
+              aria-checked={enableTracking}
+              className="marathon-switch-row"
+              onClick={() => setEnableTracking((v) => !v)}
+            >
+              <div style={{ textAlign: 'left' }}>
+                <div className="marathon-filter-title">Ativar acompanhamento de episódios</div>
+                <div className="marathon-filter-sub">
+                  Opcional — controle episódios assistidos e progresso por temporada.
+                </div>
+              </div>
+              <span className={`switch-track ${enableTracking ? 'checked' : ''}`}>
+                <span className="switch-thumb" />
               </span>
             </button>
           </div>

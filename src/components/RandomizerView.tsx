@@ -24,13 +24,14 @@ import {
   type SeriesDrawResult,
 } from './SeriesDrawResultCard';
 import {
-  clearWatchedEpisodesInStorage,
   loadMarathonSession,
-  loadWatchedEpisodes,
   makeEpisodeWatchKey,
   saveMarathonSession,
-  toggleWatchedEpisodeInStorage,
 } from '../services/marathonStorage';
+import {
+  buildCatalogWatchedKeySet,
+  catalogWatchKeyToCanonical,
+} from '../services/trackingStorage';
 import {
   buildMarathonSession,
   findMarathonCandidates,
@@ -48,12 +49,16 @@ import type {
   MarathonThemeId,
   MoodTag,
   Series,
+  UserTrackingState,
 } from '../types';
 
 interface RandomizerViewProps {
   profileId: string;
   seriesList: Series[];
   history: DrawHistoryItem[];
+  trackingState: UserTrackingState;
+  onToggleCanonicalWatched: (canonicalKey: string, label: string) => void;
+  onClearAllWatched: () => void;
   onRecordDraw: (
     item: Omit<DrawHistoryItem, 'id' | 'profile_id' | 'drawn_at'>
   ) => Promise<void>;
@@ -101,6 +106,9 @@ export function RandomizerView({
   profileId,
   seriesList,
   history,
+  trackingState,
+  onToggleCanonicalWatched,
+  onClearAllWatched,
   onRecordDraw,
   onClearHistory,
   onQuickUpdateEpisode,
@@ -126,8 +134,10 @@ export function RandomizerView({
   const [marathonExcludedSeriesIds, setMarathonExcludedSeriesIds] = useState<Set<string>>(
     () => new Set()
   );
-  const [watchedKeys, setWatchedKeys] = useState<Set<string>>(() =>
-    loadWatchedEpisodes(profileId)
+  // Progresso unificado entre Sorteador (Modos 5/6), Acompanhamento Individual e Universos
+  const watchedKeys = useMemo(
+    () => buildCatalogWatchedKeySet(trackingState.watchedCanonical, seriesList),
+    [trackingState.watchedCanonical, seriesList]
   );
   const [marathonSession, setMarathonSession] = useState<MarathonSession | null>(() =>
     loadMarathonSession(profileId)
@@ -481,15 +491,13 @@ export function RandomizerView({
   }
 
   function handleToggleWatchedEpisode(episodeKey: string, label: string) {
-    const { watched, isNowWatched } = toggleWatchedEpisodeInStorage(profileId, episodeKey);
-    setWatchedKeys(watched);
-    onNotify?.(isNowWatched ? `Marcado como assistido: ${label}` : `Desmarcado: ${label}`);
+    const canonical = catalogWatchKeyToCanonical(episodeKey, seriesList);
+    if (!canonical) return;
+    onToggleCanonicalWatched(canonical, label);
   }
 
   function handleClearWatchedEpisodes() {
-    clearWatchedEpisodesInStorage(profileId);
-    setWatchedKeys(new Set());
-    onNotify?.('Marcações de episódios assistidos limpas!');
+    onClearAllWatched();
   }
 
   function handleToggleExcludeSeries(seriesId: string) {

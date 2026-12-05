@@ -10,13 +10,18 @@ import {
   Clock,
   Tv,
   PauseCircle,
+  ListChecks,
 } from 'lucide-react';
-import type { Series } from '../types';
+import { resolveCanonicalShowKey } from '../data/universesRegistry';
+import { countWatchedForShowKey } from '../services/trackingStorage';
+import type { Series, UserTrackingState } from '../types';
 
 interface CatalogViewProps {
   seriesList: Series[];
+  trackingState?: UserTrackingState;
   onToggleActive: (seriesId: string, nextActive: boolean) => Promise<void>;
   onEditSeries: (series: Series) => void;
+  onOpenSeriesTracker?: (series: Series) => void;
   onDeleteSeries: (series: Series) => Promise<void>;
   onOpenAddSeries: () => void;
   onOpenCopyFromProfile: () => void;
@@ -24,8 +29,10 @@ interface CatalogViewProps {
 
 export function CatalogView({
   seriesList,
+  trackingState,
   onToggleActive,
   onEditSeries,
+  onOpenSeriesTracker,
   onDeleteSeries,
   onOpenAddSeries,
   onOpenCopyFromProfile,
@@ -141,6 +148,14 @@ export function CatalogView({
           {sortedAndFiltered.map((series) => {
             const supremeCount = series.episodes.filter((e) => e.is_supreme_comfort).length;
             const festiveCount = series.episodes.filter((e) => e.festive_tags.length > 0).length;
+            const isTracked = Boolean(trackingState?.trackedSeriesIds.includes(series.id));
+            const watchedCount = trackingState
+              ? countWatchedForShowKey(trackingState, resolveCanonicalShowKey(series))
+              : 0;
+            const watchedPct =
+              series.episodes.length > 0
+                ? Math.round((watchedCount / series.episodes.length) * 100)
+                : 0;
 
             return (
               <article
@@ -159,6 +174,12 @@ export function CatalogView({
                         {series.total_seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
                         {series.episodes.length} eps
                       </span>
+                      {(isTracked || watchedCount > 0) && (
+                        <span className="badge badge-success">
+                          <ListChecks size={11} />
+                          {watchedCount}/{series.episodes.length} ({watchedPct}%)
+                        </span>
+                      )}
                       {supremeCount > 0 && (
                         <span className="badge badge-gold">
                           <Star size={11} fill="#D69E14" color="#B88408" />
@@ -218,7 +239,18 @@ export function CatalogView({
                     {series.is_active ? 'Ativa no sorteio' : 'Pausada no sorteio'}
                   </span>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    {onOpenSeriesTracker && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => onOpenSeriesTracker(series)}
+                      >
+                        <ListChecks size={14} />
+                        {isTracked ? 'Episódios' : 'Acompanhar'}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"

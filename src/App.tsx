@@ -6,11 +6,16 @@ import {
   Settings,
   Loader2,
   CheckCircle2,
+  ListChecks,
+  Globe,
 } from 'lucide-react';
 import { AvatarCircle } from './components/AvatarCircle';
 import { ProfileScreen } from './components/ProfileScreen';
 import { RandomizerView } from './components/RandomizerView';
 import { CatalogView } from './components/CatalogView';
+import { TrackingHubView } from './components/TrackingHubView';
+import { UniversesView } from './components/UniversesView';
+import { SeriesTrackerModal } from './components/SeriesTrackerModal';
 import { SeriesEditorModal } from './components/SeriesEditorModal';
 import { AddSeriesModal } from './components/AddSeriesModal';
 import { CopyFromProfileModal } from './components/CopyFromProfileModal';
@@ -27,19 +32,45 @@ import {
   toggleSeriesActive,
   updateEpisodeQuick,
 } from './services/storage';
-import type { DrawHistoryItem, Episode, Profile, Series } from './types';
+import {
+  createEmptyTrackingState,
+  loadUserTrackingState,
+  persistTrackingState,
+  resetSeriesProgress,
+  resetUniverseProgress,
+  setCanonicalEpisodesWatchedBatch,
+  setSeriesTrackingEnabled,
+  toggleCanonicalEpisodeWatched,
+  updateUniverseMarathonState,
+} from './services/trackingStorage';
+import type {
+  DrawHistoryItem,
+  Episode,
+  Profile,
+  Series,
+  UniverseDefinition,
+  UniverseViewingMode,
+  UserTrackingState,
+} from './types';
 
 export function App() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
   const [loadingInit, setLoadingInit] = useState(true);
 
-  const [activeTab, setActiveTab] = useState<'randomizer' | 'catalog'>('randomizer');
+  const [activeTab, setActiveTab] = useState<'randomizer' | 'tracking' | 'universes' | 'catalog'>(
+    'randomizer'
+  );
   const [seriesList, setSeriesList] = useState<Series[]>([]);
   const [history, setHistory] = useState<DrawHistoryItem[]>([]);
+  const [trackingState, setTrackingState] = useState<UserTrackingState>(() =>
+    createEmptyTrackingState('')
+  );
   const [loadingData, setLoadingData] = useState(false);
 
   const [editingSeries, setEditingSeries] = useState<Series | null>(null);
+  const [trackingSeriesId, setTrackingSeriesId] = useState<string | null>(null);
+  const [selectedUniverseId, setSelectedUniverseId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -79,8 +110,10 @@ export function App() {
           listSeriesByProfile(profileId),
           getDrawHistory(profileId),
         ]);
+        const tracking = await loadUserTrackingState(profileId, series);
         setSeriesList(series);
         setHistory(hist);
+        setTrackingState(tracking);
       } catch (err) {
         notify(err instanceof Error ? err.message : 'Erro ao carregar seu catálogo.');
       } finally {
@@ -100,12 +133,20 @@ export function App() {
     } else {
       setSeriesList([]);
       setHistory([]);
+      setTrackingState(createEmptyTrackingState(''));
+      setTrackingSeriesId(null);
+      setSelectedUniverseId(null);
     }
   }, [currentProfile, loadProfileData]);
 
   const mySeriesNames = useMemo(
     () => new Set(seriesList.map((s) => s.name.toLowerCase())),
     [seriesList]
+  );
+
+  const activeTrackingSeries = useMemo(
+    () => (trackingSeriesId ? seriesList.find((s) => s.id === trackingSeriesId) || null : null),
+    [seriesList, trackingSeriesId]
   );
 
   async function handleToggleActive(seriesId: string, nextActive: boolean) {
@@ -189,6 +230,108 @@ export function App() {
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erro ao atualizar episódio.');
     }
+  }
+
+  function handleToggleCanonicalWatched(canonicalKey: string, label: string) {
+    if (!currentProfile) return;
+    setTrackingState((prev) => {
+      const { nextState, isNowWatched } = toggleCanonicalEpisodeWatched(prev, canonicalKey);
+      notify(isNowWatched ? `Assistido: ${label}` : `Desmarcado: ${label}`);
+      return nextState;
+    });
+  }
+
+  function handleSetSeasonWatched(
+    canonicalKeys: string[],
+    watched: boolean,
+    seasonLabel: string
+  ) {
+    if (!currentProfile) return;
+    setTrackingState((prev) =>
+      setCanonicalEpisodesWatchedBatch(prev, canonicalKeys, watched)
+    );
+    notify(
+      watched
+        ? `Temporada marcada como assistida: ${seasonLabel}`
+        : `Temporada desmarcada: ${seasonLabel}`
+    );
+  }
+
+  function handleToggleSeriesTracking(seriesId: string, enabled: boolean) {
+    if (!currentProfile) return;
+    setTrackingState((prev) => setSeriesTrackingEnabled(prev, seriesId, enabled));
+    const target = seriesList.find((s) => s.id === seriesId);
+    if (target) {
+      notify(
+        enabled
+          ? `Acompanhamento ativado para "${target.name}"!`
+          : `Acompanhamento desativado para "${target.name}".`
+      );
+    }
+  }
+
+  function handleResetSeries(series: Series) {
+    if (!currentProfile) return;
+    setTrackingState((prev) => {
+      const { nextState, clearedCount } = resetSeriesProgress(prev, series);
+      notify(
+        `Progresso de "${series.name}" reiniciado (${clearedCount} ${
+          clearedCount === 1 ? 'episódio desmarcado' : 'episódios desmarcados'
+        }).`
+      );
+      return nextState;
+    });
+  }
+
+  function handleUpdateUniverseMarathon(
+    universeId: string,
+    patch: { activeMode?: UniverseViewingMode; started?: boolean }
+  ) {
+    if (!currentProfile) return;
+    setTrackingState((prev) => updateUniverseMarathonState(prev, universeId, patch));
+  }
+
+  function handleResetUniverse(universe: UniverseDefinition) {
+    if (!currentProfile) return;
+    setTrackingState((prev) => {
+      const { nextState, clearedCount } = resetUniverseProgress(prev, universe);
+      notify(
+        `Maratona de "${universe.shortName}" reiniciada (${clearedCount} ${
+          clearedCount === 1 ? 'episódio desmarcado' : 'episódios desmarcados'
+        }).`
+      );
+      return nextState;
+    });
+  }
+
+  function handleClearAllWatched() {
+    if (!currentProfile) return;
+    setTrackingState((prev) =>
+      persistTrackingState({
+        ...prev,
+        watchedCanonical: {},
+      })
+    );
+    notify('Marcações de episódios assistidos limpas!');
+  }
+
+  function handleOpenUniverse(universeId: string) {
+    setSelectedUniverseId(universeId);
+    setActiveTab('universes');
+  }
+
+  function handleSeriesAdded(created: Series, enableTracking?: boolean) {
+    setSeriesList((prev) =>
+      [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+    );
+    if (enableTracking) {
+      setTrackingState((prev) => setSeriesTrackingEnabled(prev, created.id, true));
+    }
+    notify(
+      enableTracking
+        ? `"${created.name}" adicionada com acompanhamento ativado!`
+        : `"${created.name}" adicionada ao catálogo!`
+    );
   }
 
   async function handleSignOut() {
@@ -299,16 +442,47 @@ export function App() {
             profileId={currentProfile.id}
             seriesList={seriesList}
             history={history}
+            trackingState={trackingState}
+            onToggleCanonicalWatched={handleToggleCanonicalWatched}
+            onClearAllWatched={handleClearAllWatched}
             onRecordDraw={handleRecordDraw}
             onClearHistory={handleClearHistory}
             onQuickUpdateEpisode={handleQuickUpdateEpisode}
             onNotify={notify}
           />
+        ) : activeTab === 'tracking' ? (
+          <TrackingHubView
+            seriesList={seriesList}
+            trackingState={trackingState}
+            onToggleSeriesTracking={handleToggleSeriesTracking}
+            onOpenSeriesTracker={(s) => setTrackingSeriesId(s.id)}
+            onToggleEpisodeWatched={handleToggleCanonicalWatched}
+            onOpenUniverse={handleOpenUniverse}
+            onOpenAllUniverses={() => {
+              setSelectedUniverseId(null);
+              setActiveTab('universes');
+            }}
+          />
+        ) : activeTab === 'universes' ? (
+          <UniversesView
+            profileId={currentProfile.id}
+            seriesList={seriesList}
+            trackingState={trackingState}
+            selectedUniverseId={selectedUniverseId}
+            onSelectUniverseId={setSelectedUniverseId}
+            onToggleEpisodeWatched={handleToggleCanonicalWatched}
+            onUpdateUniverseMarathon={handleUpdateUniverseMarathon}
+            onResetUniverse={handleResetUniverse}
+            onSeriesAddedToCatalog={handleSeriesAdded}
+            onNotify={notify}
+          />
         ) : (
           <CatalogView
             seriesList={seriesList}
+            trackingState={trackingState}
             onToggleActive={handleToggleActive}
             onEditSeries={(s) => setEditingSeries(s)}
+            onOpenSeriesTracker={(s) => setTrackingSeriesId(s.id)}
             onDeleteSeries={handleDeleteSeries}
             onOpenAddSeries={() => setShowAddModal(true)}
             onOpenCopyFromProfile={() => setShowCopyModal(true)}
@@ -328,15 +502,48 @@ export function App() {
         </button>
 
         <button
+          id="nav-tracking"
+          type="button"
+          className={`nav-tab ${activeTab === 'tracking' ? 'active' : ''}`}
+          onClick={() => setActiveTab('tracking')}
+        >
+          <ListChecks size={18} />
+          <span>Acompanhar</span>
+        </button>
+
+        <button
+          id="nav-universes"
+          type="button"
+          className={`nav-tab ${activeTab === 'universes' ? 'active' : ''}`}
+          onClick={() => setActiveTab('universes')}
+        >
+          <Globe size={18} />
+          <span>Universos</span>
+        </button>
+
+        <button
           id="nav-catalog"
           type="button"
           className={`nav-tab ${activeTab === 'catalog' ? 'active' : ''}`}
           onClick={() => setActiveTab('catalog')}
         >
           <Library size={18} />
-          <span>Catálogo ({seriesList.length})</span>
+          <span>Catálogo</span>
         </button>
       </nav>
+
+      {activeTrackingSeries && (
+        <SeriesTrackerModal
+          series={activeTrackingSeries}
+          trackingState={trackingState}
+          onToggleTrackingEnabled={handleToggleSeriesTracking}
+          onToggleEpisodeWatched={handleToggleCanonicalWatched}
+          onSetSeasonWatched={handleSetSeasonWatched}
+          onResetSeries={handleResetSeries}
+          onOpenUniverse={handleOpenUniverse}
+          onClose={() => setTrackingSeriesId(null)}
+        />
+      )}
 
       {editingSeries && (
         <SeriesEditorModal
@@ -356,12 +563,7 @@ export function App() {
       {showAddModal && (
         <AddSeriesModal
           profileId={currentProfile.id}
-          onSeriesAdded={(created) => {
-            setSeriesList((prev) =>
-              [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-            );
-            notify(`"${created.name}" adicionada ao catálogo!`);
-          }}
+          onSeriesAdded={handleSeriesAdded}
           onOpenSettings={() => setShowSettingsModal(true)}
           onClose={() => setShowAddModal(false)}
         />

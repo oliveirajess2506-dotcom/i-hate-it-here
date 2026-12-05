@@ -241,24 +241,35 @@ p {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--border-subtle);
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
   box-shadow: 0 -6px 24px rgba(90, 61, 140, 0.06);
 }
 
 .nav-tab {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  gap: 3px;
+  padding: 7px 4px;
+  border-radius: 13px;
+  font-size: 0.72rem;
+  font-weight: 700;
   color: var(--text-secondary);
   transition: all 0.2s ease;
+  min-width: 0;
+}
+
+@media (min-width: 520px) {
+  .nav-tab {
+    flex-direction: row;
+    gap: 7px;
+    padding: 10px 10px;
+    font-size: 0.84rem;
+  }
 }
 
 .nav-tab:hover {
@@ -2061,5 +2072,522 @@ p {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* ============================================================================
+   Acompanhamento Individual, Universos Compartilhados e Crossovers
+   ============================================================================ */
+
+.modal-sheet-tall {
+  max-height: 94dvh;
+}
+
+.tracker-toggle-banner {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 15px;
+  padding: 11px 13px;
+}
+
+.tracker-universe-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #FAF6FF;
+  border: 1px solid var(--border-strong);
+}
+
+.tracker-summary-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.tracker-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tracker-highlight-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+}
+
+.tracker-highlight-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.tracker-highlight-value {
+  color: var(--text-primary);
+}
+
+.tracker-next-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-strong);
+}
+
+.reset-confirm-box {
+  background: var(--danger-bg);
+  border: 1px solid #F2C4CA;
+  border-radius: 14px;
+  padding: 11px 12px;
+}
+
+.season-accordion {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.season-accordion-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.season-accordion-header:hover {
+  background: var(--bg-elevated);
+}
+
+.season-accordion-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid #F1EBFA;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tracker-episode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tracker-ep-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.tracker-ep-row:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-card);
+}
+
+.tracker-ep-row.watched {
+  background: #F6FBF8;
+  border-color: #CDE8DB;
+}
+
+.tracker-ep-row.watched .tracker-ep-title {
+  opacity: 0.78;
+}
+
+.tracker-ep-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.tracker-ep-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.track-check-icon {
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.track-check-icon.checked {
+  color: var(--success-text);
+}
+
+.track-check-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.track-check-btn:hover {
+  background: var(--badge-bg);
+  color: var(--primary);
+}
+
+.track-check-btn.checked {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+/* Tracking Hub Cards */
+
+.continue-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.continue-card.universe-highlight {
+  background: linear-gradient(135deg, #FFFFFF 0%, #FAF5FF 100%);
+  border-color: var(--border-strong);
+}
+
+.tracker-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 15px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.tracked-series-row {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 15px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Universos Compartilhados */
+
+.universe-dir-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.universe-modes-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  background: var(--bg-soft);
+  padding: 4px;
+  border-radius: 13px;
+}
+
+.universe-mode-tab {
+  padding: 9px 4px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.16s ease;
+}
+
+@media (min-width: 440px) {
+  .universe-mode-tab {
+    padding: 9px 8px;
+    font-size: 0.81rem;
+  }
+}
+
+.universe-mode-tab:hover {
+  color: var(--badge-text);
+}
+
+.universe-mode-tab.active {
+  background: var(--primary);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(139, 104, 199, 0.25);
+}
+
+.universe-shows-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 9px;
+}
+
+.universe-show-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.universe-continue-card {
+  gap: 12px;
+}
+
+.universe-upcoming-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  padding: 8px 11px;
+  border-radius: 12px;
+  line-height: 1.4;
+}
+
+.universe-filter-inputs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 480px) {
+  .universe-filter-inputs {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.universe-ep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.universe-era-divider {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-radius: 13px;
+  background: var(--bg-soft);
+  border-left: 3.5px solid var(--primary);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.universe-era-title {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--badge-text);
+}
+
+.universe-era-sub {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.universe-era-note {
+  font-size: 0.73rem;
+  color: var(--warn-text);
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.universe-ep-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.universe-ep-card.next-up {
+  border-color: var(--primary);
+  background: #FCF9FF;
+  box-shadow: 0 3px 12px rgba(139, 104, 199, 0.13);
+}
+
+.universe-ep-card.watched {
+  background: #F6FBF8;
+  border-color: #CDE8DB;
+}
+
+.universe-ep-card.watched .universe-ep-show,
+.universe-ep-card.watched .universe-ep-title {
+  opacity: 0.76;
+}
+
+.universe-ep-top-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.universe-ep-order {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.universe-ep-show {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.universe-ep-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--badge-text);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.universe-ep-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.universe-ep-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Badges diferenciados para Crossovers & Relações Narrativas */
+
+.xover-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.25;
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+
+.xover-pill:hover {
+  filter: brightness(0.96);
+}
+
+.xover-required {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.xover-recommended {
+  background: #ECE2FB;
+  color: #513285;
+  border: 1px solid #D3BFEF;
+}
+
+.xover-optional {
+  background: var(--gold-bg);
+  color: var(--gold-text);
+  border: 1px solid var(--gold-border);
+}
+
+.xover-step-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-subtle);
+}
+
+.xover-step-card.watched {
+  background: #F6FBF8;
+  border-color: #CDE8DB;
+}
+
+.xover-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.universe-source-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  line-height: 1.4;
+}
+
 
 

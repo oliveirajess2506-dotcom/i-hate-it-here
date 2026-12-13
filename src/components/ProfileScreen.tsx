@@ -9,6 +9,7 @@ import {
   AlertCircle,
   Loader2,
   KeyRound,
+  RefreshCw,
 } from 'lucide-react';
 import { AvatarCircle } from './AvatarCircle';
 import { AVATAR_COLORS, MAX_PROFILES } from '../constants/catalog';
@@ -19,6 +20,8 @@ import type { Profile } from '../types';
 interface ProfileScreenProps {
   profiles: Profile[];
   loading: boolean;
+  loadError?: string | null;
+  onRetry?: () => Promise<void>;
   onAuthenticated: (profile: Profile) => void;
   onProfilesChanged: () => Promise<void>;
   onOpenSettings: () => void;
@@ -27,11 +30,14 @@ interface ProfileScreenProps {
 export function ProfileScreen({
   profiles,
   loading,
+  loadError,
+  onRetry,
   onAuthenticated,
   onProfilesChanged,
   onOpenSettings,
 }: ProfileScreenProps) {
   const [selectedProfile, setSelectedProfile] = useState<Profile | null>(null);
+  const [directLoginOpen, setDirectLoginOpen] = useState(false);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPin, setLoginPin] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -50,8 +56,17 @@ export function ProfileScreen({
   const canCreateMore = profiles.length < MAX_PROFILES;
 
   function openProfileLogin(profile: Profile) {
+    setDirectLoginOpen(false);
     setSelectedProfile(profile);
     setLoginUsername(profile.username);
+    setLoginPin('');
+    setLoginError('');
+  }
+
+  function openDirectLogin() {
+    setSelectedProfile(null);
+    setDirectLoginOpen(true);
+    setLoginUsername('');
     setLoginPin('');
     setLoginError('');
   }
@@ -121,15 +136,34 @@ export function ProfileScreen({
           Seu cantinho acolhedor para organizar e sortear episódios das suas séries de conforto.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 4 }}>
-          <span className={`badge ${supabaseActive ? 'badge-success' : 'badge-soft'}`}>
-            {supabaseActive ? 'Supabase conectado' : 'Modo pré-visualização local'}
+          <span
+            className={`badge ${
+              loadError
+                ? 'badge-muted'
+                : supabaseActive
+                  ? 'badge-success'
+                  : 'badge-soft'
+            }`}
+            style={
+              loadError
+                ? { background: 'var(--danger-bg)', color: 'var(--danger-text)' }
+                : undefined
+            }
+          >
+            {loadError
+              ? 'Falha ao conectar Supabase'
+              : supabaseActive
+                ? 'Supabase conectado'
+                : 'Modo pré-visualização local'}
           </span>
           <span className={`badge ${tmdbActive ? 'badge-success' : 'badge-soft'}`}>
             {tmdbActive ? 'TMDB conectado' : 'TMDB opcional'}
           </span>
-          <span className="badge">
-            {profiles.length} / {MAX_PROFILES} perfis
-          </span>
+          {!loadError && (
+            <span className="badge">
+              {profiles.length} / {MAX_PROFILES} perfis
+            </span>
+          )}
         </div>
       </div>
 
@@ -165,18 +199,75 @@ export function ProfileScreen({
           <div style={{ display: 'flex', justifyContent: 'center', padding: '28px 0' }}>
             <Loader2 size={26} className="spin" color="var(--primary)" />
           </div>
+        ) : loadError ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="alert alert-error">
+              <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <strong>Não foi possível carregar os perfis do Supabase.</strong>
+                <span style={{ fontSize: '0.8rem' }}>{loadError}</span>
+                <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>
+                  Seus dados não foram apagados. Projetos gratuitos do Supabase pausam
+                  automaticamente após 7 dias sem uso — basta reativar o projeto no painel do
+                  Supabase (<strong>Restore project</strong>) ou verificar sua conexão e tentar
+                  novamente.
+                </span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {onRetry && (
+                <button
+                  id="btn-retry-profiles"
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ flex: 1 }}
+                  onClick={() => void onRetry()}
+                >
+                  <RefreshCw size={16} />
+                  Tentar novamente
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={openDirectLogin}
+              >
+                <Lock size={15} />
+                Entrar com usuário e PIN
+              </button>
+            </div>
+          </div>
         ) : (
           <>
             {profiles.length === 0 && supabaseActive && (
               <div className="alert alert-info" style={{ marginBottom: 14 }}>
                 <Sparkles size={18} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <strong>Banco Supabase pronto!</strong> Crie primeiro o perfil principal{' '}
-                  <strong>Jéssica</strong> já populado com as 29 séries iniciais.
-                  <div style={{ marginTop: 10 }}>
+                  <strong>Nenhum perfil listado neste banco Supabase.</strong> Se você já tem um
+                  perfil cadastrado, entre direto com usuário e PIN ou recarregue a conexão. Caso
+                  seja um banco novo, crie o perfil principal <strong>Jéssica</strong>.
+                  <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
+                      onClick={openDirectLogin}
+                    >
+                      <Lock size={14} />
+                      Entrar com usuário e PIN
+                    </button>
+                    {onRetry && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={() => void onRetry()}
+                      >
+                        <RefreshCw size={14} />
+                        Recarregar perfis
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
                       onClick={() => openManualCreate(true)}
                     >
                       <Plus size={15} />
@@ -260,27 +351,48 @@ export function ProfileScreen({
       </div>
 
       {/* Modal de Login com PIN / Senha */}
-      {selectedProfile && (
-        <div className="modal-backdrop" onClick={() => !submitting && setSelectedProfile(null)}>
+      {(selectedProfile || directLoginOpen) && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (submitting) return;
+            setSelectedProfile(null);
+            setDirectLoginOpen(false);
+          }}
+        >
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <AvatarCircle
-                  name={selectedProfile.display_name}
-                  color={selectedProfile.avatar_color}
-                  size={36}
-                />
-                <div>
-                  <h3 className="modal-title">Entrar como {selectedProfile.display_name}</h3>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                    @{selectedProfile.username}
-                  </p>
-                </div>
+                {selectedProfile ? (
+                  <>
+                    <AvatarCircle
+                      name={selectedProfile.display_name}
+                      color={selectedProfile.avatar_color}
+                      size={36}
+                    />
+                    <div>
+                      <h3 className="modal-title">Entrar como {selectedProfile.display_name}</h3>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        @{selectedProfile.username}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <h3 className="modal-title">Entrar com usuário e PIN</h3>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      Acesse sua conta já cadastrada no Supabase
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setSelectedProfile(null)}
+                onClick={() => {
+                  setSelectedProfile(null);
+                  setDirectLoginOpen(false);
+                }}
                 aria-label="Fechar"
               >
                 <X size={18} />
@@ -295,8 +407,10 @@ export function ProfileScreen({
                 <input
                   id="login-username"
                   className="input"
+                  placeholder="Ex: jessica"
                   value={loginUsername}
                   onChange={(e) => setLoginUsername(e.target.value)}
+                  autoFocus={!selectedProfile}
                   autoComplete="username"
                   required
                 />
@@ -313,11 +427,11 @@ export function ProfileScreen({
                   placeholder="Digite sua senha ou PIN"
                   value={loginPin}
                   onChange={(e) => setLoginPin(e.target.value)}
-                  autoFocus
+                  autoFocus={Boolean(selectedProfile)}
                   autoComplete="current-password"
                   required
                 />
-                {!supabaseActive && selectedProfile.username === 'jessica' && (
+                {!supabaseActive && selectedProfile?.username === 'jessica' && (
                   <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     Dica no modo local: use o PIN <strong>1234</strong>
                   </span>

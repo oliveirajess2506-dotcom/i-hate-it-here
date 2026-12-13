@@ -76,6 +76,7 @@ export function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const [toast, setToast] = useState<string | null>(null);
+  const [initError, setInitError] = useState<string | null>(null);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -86,6 +87,7 @@ export function App() {
 
   const loadProfilesAndSession = useCallback(async () => {
     setLoadingInit(true);
+    setInitError(null);
     try {
       const [profs, sessionProf] = await Promise.all([
         listProfiles(),
@@ -94,7 +96,9 @@ export function App() {
       setProfiles(profs);
       setCurrentProfile(sessionProf);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Erro ao carregar perfis.');
+      const msg = err instanceof Error ? err.message : 'Erro ao carregar perfis.';
+      setInitError(msg);
+      notify(msg);
       setProfiles([]);
       setCurrentProfile(null);
     } finally {
@@ -346,7 +350,10 @@ export function App() {
         <ProfileScreen
           profiles={profiles}
           loading={loadingInit}
+          loadError={initError}
+          onRetry={loadProfilesAndSession}
           onAuthenticated={(profile) => {
+            setInitError(null);
             setCurrentProfile(profile);
             notify(`Bem-vinda(o) de volta, ${profile.display_name}!`);
           }}

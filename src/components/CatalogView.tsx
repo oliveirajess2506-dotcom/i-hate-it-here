@@ -13,6 +13,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { resolveCanonicalShowKey } from '../data/universesRegistry';
+import { matchesRetroAliasSearch } from '../data/retroTvRegistry';
 import { countWatchedForShowKey } from '../services/trackingStorage';
 import type { Series, UserTrackingState } from '../types';
 
@@ -52,6 +53,7 @@ export function CatalogView({
         return (
           s.name.toLowerCase().includes(q) ||
           (s.original_name || '').toLowerCase().includes(q) ||
+          matchesRetroAliasSearch(s, q) ||
           s.streaming_providers.some((p) => p.toLowerCase().includes(q)) ||
           s.genres.some((g) => g.toLowerCase().includes(q))
         );

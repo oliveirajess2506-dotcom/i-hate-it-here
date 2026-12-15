@@ -16,7 +16,8 @@ export type DrawMode =
   | 'genre_or_theme'
   | 'supreme'
   | 'marathon'
-  | 'by_series';
+  | 'by_series'
+  | 'retro_tv';
 
 export type MarathonPredefinedThemeId =
   | 'natal'
@@ -306,4 +307,109 @@ export interface UserTrackingState {
   /** Estado contínuo de maratona por universo ("Continuar de onde parei") */
   universeMarathons: Record<string, UniverseMarathonState>;
   updatedAt: string;
+}
+
+// ============================================================================
+// Modo TV Retrô — Programação Aleatória Nostálgica & Sincronização de Séries
+// ============================================================================
+
+/** Tupla verificada: [season, episode, title, airDate, runtime, summary] */
+export type RawRetroEpisodeTuple = [number, number, string, string, number, string];
+
+export interface RawRetroShowData {
+  tvmazeId: number;
+  name: string;
+  premiered: string;
+  posterUrl: string;
+  posterOriginalUrl: string;
+  avgRuntime: number;
+  summary: string;
+  episodes: RawRetroEpisodeTuple[];
+}
+
+export interface RawRetroDataset {
+  source: string;
+  verifiedAt: string;
+  shows: Record<string, RawRetroShowData>;
+}
+
+export interface RetroTvShowDefinition {
+  slug: string;
+  originalName: string;
+  displayName: string;
+  ptBrTitle?: string;
+  aliases: string[];
+  tvmazeId: number;
+  premiereYear: number;
+  genres: string[];
+  moods: MoodTag[];
+  avgRuntime: number;
+  defaultStreamingBR: string[];
+}
+
+export interface RetroTvProgramItem {
+  itemId: string;
+  retroSlug: string;
+  seriesId: string;
+  seriesName: string;
+  originalName: string;
+  posterUrl: string;
+  description: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  episodeTitle: string;
+  synopsis: string;
+  runtimeMinutes: number;
+  airDate?: string;
+  streamingProviders: string[];
+  canonicalKey: string;
+  wasUnwatchedWhenQueued: boolean;
+  isSupremeComfort: boolean;
+  personalNote: string;
+}
+
+export interface RetroTvSession {
+  id: string;
+  profileId: string;
+  currentItem: RetroTvProgramItem | null;
+  upcomingQueue: RetroTvProgramItem[];
+  airedEpisodeKeys: string[];
+  createdAt: string;
+  updatedAt: string;
+  warnings: string[];
+}
+
+export interface RetroTvHistoryEntry {
+  id: string;
+  seriesId: string;
+  retroSlug: string;
+  seriesName: string;
+  posterUrl: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  episodeTitle: string;
+  canonicalKey: string;
+  watchedAt: string;
+}
+
+export interface RetroSyncShowAudit {
+  slug: string;
+  originalName: string;
+  displayName: string;
+  status: 'already_existed' | 'added' | 'repaired' | 'missing_episodes';
+  catalogSeriesId?: string;
+  catalogName?: string;
+  episodeCount: number;
+  seasonsCount: number;
+  note?: string;
+}
+
+export interface RetroSyncReport {
+  checkedAt: string;
+  alreadyExistedCount: number;
+  addedCount: number;
+  repairedCount: number;
+  missingEpisodesCount: number;
+  items: RetroSyncShowAudit[];
+  logs: string[];
 }

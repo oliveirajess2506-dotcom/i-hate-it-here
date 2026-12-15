@@ -14,6 +14,7 @@ import {
   Check,
   Trash2,
   Clapperboard,
+  Radio,
 } from 'lucide-react';
 import { FESTIVE_THEMES, MOOD_OPTIONS } from '../constants/catalog';
 import { MarathonModePanel } from './MarathonModePanel';
@@ -23,6 +24,7 @@ import {
   SeriesDrawResultCard,
   type SeriesDrawResult,
 } from './SeriesDrawResultCard';
+import { RetroTvView } from './RetroTvView';
 import {
   loadMarathonSession,
   makeEpisodeWatchKey,
@@ -38,6 +40,7 @@ import {
   findReplacementForMarathonSlot,
   getEpisodeRuntimeMinutes,
 } from '../utils/marathonEngine';
+import { collectRetroCatalogPool } from '../utils/retroTvEngine';
 import type {
   DrawHistoryItem,
   DrawMode,
@@ -48,6 +51,7 @@ import type {
   MarathonSession,
   MarathonThemeId,
   MoodTag,
+  RetroSyncReport,
   Series,
   UserTrackingState,
 } from '../types';
@@ -57,6 +61,9 @@ interface RandomizerViewProps {
   seriesList: Series[];
   history: DrawHistoryItem[];
   trackingState: UserTrackingState;
+  retroSyncReport: RetroSyncReport | null;
+  syncingRetro: boolean;
+  onResyncRetroShows: () => Promise<void>;
   onToggleCanonicalWatched: (canonicalKey: string, label: string) => void;
   onClearAllWatched: () => void;
   onRecordDraw: (
@@ -107,6 +114,9 @@ export function RandomizerView({
   seriesList,
   history,
   trackingState,
+  retroSyncReport,
+  syncingRetro,
+  onResyncRetroShows,
   onToggleCanonicalWatched,
   onClearAllWatched,
   onRecordDraw,
@@ -184,6 +194,11 @@ export function RandomizerView({
       .filter((s) => s.is_active && s.episodes.length > 0)
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   }, [seriesList]);
+
+  const retroPoolSummary = useMemo(
+    () => collectRetroCatalogPool(seriesList, trackingState.watchedCanonical),
+    [seriesList, trackingState.watchedCanonical]
+  );
 
   // Considera apenas séries com a chavinha "Ativa no sorteio" ligada (Modos 1 a 4)
   const activeSeries = useMemo(() => {
@@ -672,7 +687,7 @@ export function RandomizerView({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Filtro rápido de duração no topo do sorteador (Modos 1 a 4) */}
-      {mode !== 'marathon' && mode !== 'by_series' && (
+      {mode !== 'marathon' && mode !== 'by_series' && mode !== 'retro_tv' && (
         <div className="duration-bar" role="group" aria-label="Filtro rápido de duração">
           <button
             id="dur-all"
@@ -701,7 +716,7 @@ export function RandomizerView({
         </div>
       )}
 
-      {/* 6 Modos de Sorteio */}
+      {/* Modos de Sorteio */}
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <h2 style={{ fontSize: '1.02rem' }}>Escolha o modo de sorteio</h2>
@@ -720,6 +735,12 @@ export function RandomizerView({
                 : `${allActiveSeries.length} ${
                     allActiveSeries.length === 1 ? 'série ativa' : 'séries ativas'
                   }`}
+            </span>
+          ) : mode === 'retro_tv' ? (
+            <span className="badge badge-soft">
+              {retroPoolSummary.participatingSeries.length}{' '}
+              {retroPoolSummary.participatingSeries.length === 1 ? 'série' : 'séries'} ·{' '}
+              {retroPoolSummary.totalEpisodes} eps
             </span>
           ) : (
             <span className="badge badge-soft">
@@ -834,6 +855,24 @@ export function RandomizerView({
             <div className="mode-title">Sorteio por Série</div>
             <div className="mode-desc">
               Escolha uma série específica e sorteie um episódio aleatório dela.
+            </div>
+          </button>
+
+          <button
+            id="mode-retro-tv"
+            type="button"
+            className={`mode-card mode-card-wide ${mode === 'retro_tv' ? 'active' : ''}`}
+            onClick={() => setMode('retro_tv')}
+          >
+            <div className="mode-card-top">
+              <span className="mode-icon">
+                <Radio size={16} />
+              </span>
+              <span className="mode-number">Modo TV Retrô</span>
+            </div>
+            <div className="mode-title">Modo TV Retrô</div>
+            <div className="mode-desc">
+              Ligue a TV e assista a episódios aleatórios alternando entre 20 clássicos nostálgicos, troque de canal e acompanhe o histórico.
             </div>
           </button>
         </div>
@@ -978,7 +1017,7 @@ export function RandomizerView({
               void handleDrawFromSeries();
             }}
           />
-        ) : (
+        ) : mode === 'retro_tv' ? null : (
           <>
             {emptyNotice && <div className="alert alert-warn">{emptyNotice}</div>}
 
@@ -994,6 +1033,21 @@ export function RandomizerView({
           </>
         )}
       </section>
+
+      {/* Modo TV Retrô — Experiência independente de TV aleatória */}
+      {mode === 'retro_tv' && (
+        <RetroTvView
+          key={`${profileId}-${retroPoolSummary.participatingSeries.length > 0 ? 'ready' : 'empty'}`}
+          profileId={profileId}
+          seriesList={seriesList}
+          trackingState={trackingState}
+          syncReport={retroSyncReport}
+          syncingRetro={syncingRetro}
+          onResyncRetroShows={onResyncRetroShows}
+          onToggleCanonicalWatched={onToggleCanonicalWatched}
+          onNotify={onNotify}
+        />
+      )}
 
       {/* Card da Programação do Modo 5 — Modo Maratona */}
       {mode === 'marathon' && marathonSession && (
@@ -1034,7 +1088,7 @@ export function RandomizerView({
       )}
 
       {/* Card do Resultado Sorteado (Modos 1 a 4) */}
-      {mode !== 'marathon' && mode !== 'by_series' && result && (
+      {mode !== 'marathon' && mode !== 'by_series' && mode !== 'retro_tv' && result && (
         <section key={result.drawKey} className="result-card" aria-label="Resultado sorteado">
           <div className="result-eyebrow">
             <span className="result-episode-code">

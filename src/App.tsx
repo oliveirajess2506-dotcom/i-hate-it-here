@@ -43,10 +43,14 @@ import {
   toggleCanonicalEpisodeWatched,
   updateUniverseMarathonState,
 } from './services/trackingStorage';
+import { ensureRetroTvSeriesInCatalog } from './services/retroTvSync';
+import { addDismissedRetroSlug, loadRetroSyncReport } from './services/retroTvStorage';
+import { matchRetroShow } from './data/retroTvRegistry';
 import type {
   DrawHistoryItem,
   Episode,
   Profile,
+  RetroSyncReport,
   Series,
   UniverseDefinition,
   UniverseViewingMode,
@@ -67,6 +71,8 @@ export function App() {
     createEmptyTrackingState('')
   );
   const [loadingData, setLoadingData] = useState(false);
+  const [retroSyncReport, setRetroSyncReport] = useState<RetroSyncReport | null>(null);
+  const [syncingRetro, setSyncingRetro] = useState(false);
 
   const [editingSeries, setEditingSeries] = useState<Series | null>(null);
   const [trackingSeriesId, setTrackingSeriesId] = useState<string | null>(null);
@@ -118,6 +124,36 @@ export function App() {
         setSeriesList(series);
         setHistory(hist);
         setTrackingState(tracking);
+        setRetroSyncReport(loadRetroSyncReport(profileId));
+
+        // Sincroniza automaticamente as séries ausentes do Modo TV Retrô sem criar duplicatas
+        setSyncingRetro(true);
+        try {
+          const syncRes = await ensureRetroTvSeriesInCatalog(profileId, series);
+          setRetroSyncReport(syncRes.report);
+          if (syncRes.changed) {
+            setSeriesList(syncRes.updatedSeriesList);
+            if (syncRes.report.addedCount > 0) {
+              notify(
+                `${syncRes.report.addedCount} ${
+                  syncRes.report.addedCount === 1
+                    ? 'série do Modo TV Retrô adicionada'
+                    : 'séries do Modo TV Retrô adicionadas'
+                } à sua biblioteca!`
+              );
+            } else if (syncRes.report.repairedCount > 0) {
+              notify(
+                `Episódios de ${syncRes.report.repairedCount} ${
+                  syncRes.report.repairedCount === 1 ? 'série' : 'séries'
+                } do Modo TV Retrô carregados automaticamente!`
+              );
+            }
+          }
+        } catch {
+          // Mantém o catálogo carregado mesmo se o fallback de rede falhar
+        } finally {
+          setSyncingRetro(false);
+        }
       } catch (err) {
         notify(err instanceof Error ? err.message : 'Erro ao carregar seu catálogo.');
       } finally {
@@ -138,6 +174,7 @@ export function App() {
       setSeriesList([]);
       setHistory([]);
       setTrackingState(createEmptyTrackingState(''));
+      setRetroSyncReport(null);
       setTrackingSeriesId(null);
       setSelectedUniverseId(null);
     }
@@ -171,10 +208,41 @@ export function App() {
   async function handleDeleteSeries(series: Series) {
     try {
       await deleteSeries(series.id);
+      if (currentProfile) {
+        const retroDef = matchRetroShow(series);
+        if (retroDef) {
+          addDismissedRetroSlug(currentProfile.id, retroDef.slug);
+        }
+      }
       setSeriesList((prev) => prev.filter((s) => s.id !== series.id));
       notify(`"${series.name}" removida do catálogo.`);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Erro ao excluir série.');
+    }
+  }
+
+  async function handleResyncRetroShows() {
+    if (!currentProfile) return;
+    setSyncingRetro(true);
+    try {
+      const syncRes = await ensureRetroTvSeriesInCatalog(currentProfile.id, seriesList, {
+        forceIncludeDismissed: true,
+      });
+      setRetroSyncReport(syncRes.report);
+      if (syncRes.changed) {
+        setSeriesList(syncRes.updatedSeriesList);
+      }
+      if (syncRes.report.addedCount > 0 || syncRes.report.repairedCount > 0) {
+        notify(
+          `Grade verificada: ${syncRes.report.addedCount} adicionadas, ${syncRes.report.alreadyExistedCount} já existiam.`
+        );
+      } else {
+        notify('Todas as 20 séries do Modo TV Retrô já estão na sua biblioteca (sem duplicatas)!');
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Erro ao sincronizar séries do Modo TV Retrô.');
+    } finally {
+      setSyncingRetro(false);
     }
   }
 
@@ -450,6 +518,9 @@ export function App() {
             seriesList={seriesList}
             history={history}
             trackingState={trackingState}
+            retroSyncReport={retroSyncReport}
+            syncingRetro={syncingRetro}
+            onResyncRetroShows={handleResyncRetroShows}
             onToggleCanonicalWatched={handleToggleCanonicalWatched}
             onClearAllWatched={handleClearAllWatched}
             onRecordDraw={handleRecordDraw}
